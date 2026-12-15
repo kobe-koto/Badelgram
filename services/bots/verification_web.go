@@ -40,7 +40,7 @@ func (bot *Bot) startVerificationHTTP(ctx context.Context) error {
 func (bot *Bot) Pending(userID int64, challenge uint64) (int64, error) {
 	var topic model.Topic
 	err := DB().Where("user_id = ? AND challange_id = ? AND verification = ?", userID, challenge, model.VerificationNotCompleted).Find(&topic).Error
-	if err != nil || topic.IsBan {
+	if err != nil || topic.IsBan || !topic.WebPrompt {
 		return 0, err
 	}
 	return topic.ChallangeSent, nil
@@ -54,7 +54,7 @@ func (bot *Bot) Complete(userID int64, challenge uint64) (bool, error) {
 
 	var topic model.Topic
 	err := DB().Where("user_id = ? AND challange_id = ? AND verification = ?", userID, challenge, model.VerificationNotCompleted).Find(&topic).Error
-	if err != nil || topic.IsBan || !bot.captcha.Active(topic.ChallangeSent) {
+	if err != nil || topic.IsBan || !topic.WebPrompt || !bot.captcha.Active(topic.ChallangeSent) {
 		return false, err
 	}
 	if err := bot.completeVerification(&topic); err != nil {

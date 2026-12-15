@@ -88,10 +88,7 @@ function setupTurnstile(sitekey) {
   element('turnstile').hidden = false
   button.onclick = () => {
     if (!toggle(button, panel) || panel.childElementCount) return
-    const script = document.createElement('script')
-    panel.textContent = '正在加载…'
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-    script.onload = () => {
+    const render = () => {
       panel.textContent = ''
       window.turnstile.render(panel, {
         sitekey, action: 'topicgram', cData: challenge,
@@ -100,6 +97,11 @@ function setupTurnstile(sitekey) {
         'error-callback': () => { error.textContent = '浏览器检查暂不可用，请选择其他方式。' }
       })
     }
+    if (window.turnstile) return render()
+    const script = document.createElement('script')
+    panel.textContent = '正在加载…'
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+    script.onload = render
     script.onerror = () => { panel.textContent = '无法连接 Cloudflare，请使用其他方式。' }
     panel.append(script)
   }

@@ -10,7 +10,9 @@ type Topic struct {
 	ChallangeId   uint64       `gorm:"column:challange_id; not null; default: 0"`
 	ChallangeSent int64        `gorm:"column:challange_sent; not null; default: 0"`
 	PromptId      int          `gorm:"column:prompt_id; not null; default:0"`
+	WebPrompt     bool         `gorm:"column:web_prompt;not null;default:false"`
 	ReviewId      int          `gorm:"column:review_id; not null; default:0"`
+	ReviewThread  int          `gorm:"column:review_thread;not null;default:0"`
 	RiskDigest    string       `gorm:"column:risk_digest;size:64"`
 	RiskTerm      string       `gorm:"column:risk_term;size:100"`
 	RiskUntil     int64        `gorm:"column:risk_until;not null;default:0"`
@@ -28,7 +30,9 @@ func (topic *Topic) MarkVerified() {
 	topic.ChallangeId = 0
 	topic.ChallangeSent = 0
 	topic.PromptId = 0
+	topic.WebPrompt = false
 	topic.ReviewId = 0
+	topic.ReviewThread = 0
 }
 
 func (topic *Topic) ClearRisk() {

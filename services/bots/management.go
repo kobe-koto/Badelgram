@@ -150,24 +150,44 @@ func (bot *Bot) sendReview(topic *model.Topic) {
 		}
 		return
 	}
-	reason := "首次验证"
-	if topic.RiskTerm != "" {
-		reason = "命中高风险词「" + topic.RiskTerm + "」"
-	}
-	data := fmt.Sprintf("approve:%d:%d", topic.UserId, topic.ChallangeId)
 	chat := botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: bot.captcha.ReviewTopicId}
-	chat.ReplyMarkup = botapi.NewInlineKeyboardMarkup(botapi.NewInlineKeyboardRow(
-		botapi.NewInlineKeyboardButtonData("✓ 通过 · Approve", data),
-	))
-	card, err := bot.Send(botapi.MessageConfig{BaseChat: chat, Text: fmt.Sprintf("待审核 · %s\n用户 ID %d", reason, topic.UserId)})
+	chat.ReplyMarkup = reviewKeyboard(topic)
+	card, err := bot.Send(botapi.MessageConfig{BaseChat: chat, Text: reviewText(topic, "待审核")})
 	if err != nil {
 		return
 	}
 	topic.ReviewId = card.MessageID
+	topic.ReviewThread = bot.captcha.ReviewTopicId
 	if err := saveTopic(topic); err != nil {
 		clog.Errorf("Unable to save review card: %s", err)
 		bot.closeReview(*topic, "保存失败，请用 /approve")
 	}
+}
+
+func reviewKeyboard(topic *model.Topic) botapi.InlineKeyboardMarkup {
+	data := fmt.Sprintf("approve:%d:%d", topic.UserId, topic.ChallangeId)
+	return botapi.NewInlineKeyboardMarkup(botapi.NewInlineKeyboardRow(
+		botapi.NewInlineKeyboardButtonData("✓ 通过 · Approve", data),
+	))
+}
+
+func reviewText(topic *model.Topic, status string) string {
+	reason := "首次验证"
+	if topic.RiskTerm != "" {
+		reason = "命中高风险词「" + topic.RiskTerm + "」"
+	}
+	return fmt.Sprintf("%s · %s\n用户 ID %d", status, reason, topic.UserId)
+}
+
+func (bot *Bot) updateReview(topic *model.Topic, status string) {
+	if topic.ReviewId == 0 {
+		return
+	}
+	keyboard := reviewKeyboard(topic)
+	bot.Request(botapi.EditMessageTextConfig{
+		BaseEdit: botapi.BaseEdit{ChatID: bot.GroupId, MessageID: topic.ReviewId, ReplyMarkup: &keyboard},
+		Text:     reviewText(topic, status),
+	})
 }
 
 func (bot *Bot) closeReview(topic model.Topic, status string) {
@@ -182,7 +202,7 @@ func (bot *Bot) closeReview(topic model.Topic, status string) {
 
 func (bot *Bot) handleReviewButton(callback *botapi.CallbackQuery) {
 	msg := callback.Message
-	if msg == nil || msg.Chat.ID != bot.GroupId || !bot.isReviewTopic(msg.MessageThreadID) || !strings.HasPrefix(callback.Data, "approve:") {
+	if msg == nil || msg.Chat.ID != bot.GroupId || bot.captcha.ReviewTopicId == 0 || !strings.HasPrefix(callback.Data, "approve:") {
 		return
 	}
 	result := "仅管理员可审核。"
@@ -209,7 +229,7 @@ func (bot *Bot) approve(userID int64, challenge uint64, cardID int) string {
 		return "无法读取验证，请稍后重试。"
 	}
 	if topic.Id == 0 || topic.Verification != model.VerificationNotCompleted || topic.IsBan ||
-		(cardID != 0 && (topic.ReviewId != cardID || topic.ChallangeId != challenge)) {
+		(cardID != 0 && (topic.ReviewId != cardID || !bot.isReviewTopic(topic.ReviewThread) || topic.ChallangeId != challenge)) {
 		return "没有对应的待审核验证。"
 	}
 	if err := bot.completeVerification(&topic); err != nil {

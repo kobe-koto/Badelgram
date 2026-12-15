@@ -1,6 +1,7 @@
 package bots
 
 import (
+	. "Topicgram/database"
 	"Topicgram/i18n"
 	"Topicgram/model"
 	"Topicgram/services/captcha"
@@ -57,7 +58,9 @@ func (bot *Bot) issueChallenge(msg *botapi.Message, chat botapi.BaseChat, topic 
 	topic.ChallangeSent = time.Now().Unix()
 	topic.LanguageCode = msg.From.LanguageCode
 	topic.PromptId = prompt.MessageID
+	topic.WebPrompt = bot.captcha.MiniApp != nil
 	topic.ReviewId = 0
+	topic.ReviewThread = 0
 	if err := saveTopic(topic); err != nil {
 		bot.deletePrompt(topic)
 		bot.sendDatabaseError(botapi.BaseChat{ChatID: topic.UserId}, translator, err)
@@ -71,10 +74,10 @@ func (bot *Bot) issueChallenge(msg *botapi.Message, chat botapi.BaseChat, topic 
 func (bot *Bot) sendChallenge(msg *botapi.Message, chat botapi.BaseChat, challenge uint64) (botapi.Message, error) {
 	if app := bot.captcha.MiniApp; app != nil {
 		button := "Open verification"
-		text := fmt.Sprintf("Please verify within %d seconds. You can choose any available method.", bot.captcha.Timeout)
+		text := fmt.Sprintf("Verify within %d seconds using any available method. Send /retry after expiry.", bot.captcha.Timeout)
 		if strings.HasPrefix(msg.From.LanguageCode, "zh") {
 			button = "打开验证"
-			text = fmt.Sprintf("请选择任意可用方式，在 %d 秒内完成验证。", bot.captcha.Timeout)
+			text = fmt.Sprintf("请选择任意可用方式，在 %d 秒内完成验证。超时后发送 /retry 可重试。", bot.captcha.Timeout)
 		}
 		chat.ReplyMarkup = map[string]any{"inline_keyboard": [][]map[string]any{{{
 			"text": button, "web_app": map[string]string{"url": fmt.Sprintf("%s/verify/?challenge=%d", app.PublicURL, challenge)},
@@ -126,4 +129,38 @@ func (bot *Bot) sendRetry(chat botapi.BaseChat, language string, failed bool) {
 		}
 	}
 	bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text})
+}
+
+func ExpireChallenges() {
+	cutoff := time.Now().Unix() - int64(bot.captcha.Timeout)
+	var pending []model.Topic
+	err := DB().Where("verification = ? AND challange_sent > 0 AND challange_sent <= ?", model.VerificationNotCompleted, cutoff).
+		Limit(100).Find(&pending).Error
+	if err != nil {
+		clog.Errorf("Unable to load expired challenges: %s", err)
+		return
+	}
+	for _, topic := range pending {
+		bot.expireChallenge(topic)
+	}
+}
+
+func (bot *Bot) expireChallenge(topic model.Topic) {
+	bot.bot.RLock()
+	defer bot.bot.RUnlock()
+	bot.topic.Lock()
+	defer bot.topic.Unlock()
+	result := DB().Model(&model.Topic{}).Where("id = ? AND verification = ? AND challange_id = ? AND challange_sent = ?",
+		topic.Id, model.VerificationNotCompleted, topic.ChallangeId, topic.ChallangeSent).
+		Updates(map[string]any{"challange_sent": 0, "prompt_id": 0})
+	if result.Error != nil {
+		clog.Errorf("Unable to expire challenge: %s", result.Error)
+		return
+	}
+	if result.RowsAffected == 0 || topic.PromptId == 0 || topic.IsBan {
+		return
+	}
+	bot.deletePrompt(&topic)
+	bot.updateReview(&topic, "已超时，仍可审批")
+	bot.sendRetry(botapi.BaseChat{ChatID: topic.UserId}, topic.LanguageCode, true)
 }

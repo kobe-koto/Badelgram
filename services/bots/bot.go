@@ -38,6 +38,10 @@ func (bot *Bot) handleUpdate(update *botapi.Update) {
 
 	switch {
 	case chat.ID == bot.GroupId:
+		if update.CallbackQuery != nil {
+			bot.handleReviewButton(update.CallbackQuery)
+			return
+		}
 		if !chat.IsForum {
 			languageCode := bot.LanguageCode
 			if from := update.SentFrom(); from != nil {
@@ -54,8 +58,6 @@ func (bot *Bot) handleUpdate(update *botapi.Update) {
 		}
 
 		switch {
-		case update.CallbackQuery != nil:
-			bot.handleReviewButton(update.CallbackQuery)
 		case update.Message != nil:
 			if bot.handleManagement(update.Message) {
 				return
@@ -170,7 +172,7 @@ func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
 		return
 	}
 
-	if msg.Chat.ID != callback.From.ID || topic.Id == 0 || topic.Verification != model.VerificationNotCompleted ||
+	if msg.Chat.ID != callback.From.ID || topic.Id == 0 || topic.WebPrompt || topic.Verification != model.VerificationNotCompleted ||
 		topic.PromptId != msg.MessageID || topic.ChallangeId == 0 {
 		bot.Request(botapi.DeleteMessageConfig{
 			BaseChatMessage: currentMessage,
@@ -194,6 +196,7 @@ func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
 			return
 		}
 		bot.Request(botapi.DeleteMessageConfig{BaseChatMessage: currentMessage})
+		bot.updateReview(&topic, "验证未通过，仍可审批")
 		bot.sendRetry(currentChat, topic.LanguageCode, true)
 		return
 	}
@@ -279,7 +282,7 @@ func (bot *Bot) handleUserNewMessage(msg *botapi.Message) {
 		return
 	}
 	if topic.Verification == model.VerificationNotCompleted {
-		if topic.PromptId != 0 && bot.captcha.Active(topic.ChallangeSent) {
+		if topic.PromptId != 0 && topic.WebPrompt == (bot.captcha.MiniApp != nil) && bot.captcha.Active(topic.ChallangeSent) {
 			bot.sendRetry(currentChat, msg.From.LanguageCode, false)
 		} else {
 			bot.issueChallenge(msg, currentChat, &topic)
@@ -680,8 +683,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 			return
 		}
 
-		topic.IsBan = true
-		err = DB().Save(&topic).Error
+		err = bot.banTopic(&topic)
 		if err != nil {
 			bot.sendDatabaseError(currentTopic, translator, err)
 			return
@@ -800,7 +802,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 
 			topic.UserId = user_id
 
-			err = banTopic(&topic)
+			err = bot.banTopic(&topic)
 			if err != nil {
 				bot.sendDatabaseError(currentChat, translator, err)
 				return
@@ -945,7 +947,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 				return
 			}
 
-			err = banTopic(&topic)
+			err = bot.banTopic(&topic)
 			if err != nil {
 				bot.sendDatabaseError(currentChat, translator, err)
 				return

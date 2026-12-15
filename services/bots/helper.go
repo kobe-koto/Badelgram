@@ -77,20 +77,24 @@ func saveTopic(topic *model.Topic) error {
 	return DB().Save(topic).Error
 }
 
-func banTopic(topic *model.Topic) error {
+func (bot *Bot) banTopic(topic *model.Topic) error {
+	previous := *topic
 	topic.IsBan = true
 	topic.Verification = model.VerificationNotSent
 	topic.ChallangeId = 0
 	topic.ChallangeSent = 0
 	topic.PromptId = 0
+	topic.WebPrompt = false
 	topic.ReviewId = 0
+	topic.ReviewThread = 0
 	topic.ClearRisk()
 
-	if topic.Id == 0 {
-		return DB().Create(topic).Error
+	if err := saveTopic(topic); err != nil {
+		return err
 	}
-
-	return DB().Save(topic).Error
+	bot.deletePrompt(&previous)
+	bot.closeReview(previous, "已封禁")
+	return nil
 }
 
 func unbanTopic(topic *model.Topic) error {
