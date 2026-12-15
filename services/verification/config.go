@@ -6,10 +6,14 @@ import (
 )
 
 type Config struct {
-	Timeout int
+	Timeout       int
+	ReviewTopicId int
 }
 
 func (config *Config) Prepare() error {
+	if config.ReviewTopicId < 0 {
+		return errors.New("Captcha.ReviewTopicId cannot be negative")
+	}
 	if config.Timeout == 0 {
 		config.Timeout = 60
 	}

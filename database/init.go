@@ -15,7 +15,7 @@ func InitDB(config config.Database) error {
 		return err
 	}
 
-	db, err := gorm.Open(dialector, &gorm.Config{
+	connection, err := gorm.Open(dialector, &gorm.Config{
 		AllowGlobalUpdate: true,
 		Logger:            newLogger(),
 	})
@@ -23,7 +23,11 @@ func InitDB(config config.Database) error {
 		return err
 	}
 
-	return db.AutoMigrate(model.Topic{}, model.Msg{})
+	if err := connection.AutoMigrate(model.Topic{}, model.Msg{}, model.RiskWord{}); err != nil {
+		return err
+	}
+	db = connection
+	return nil
 }
 
 func DB() *gorm.DB {

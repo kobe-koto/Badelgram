@@ -10,6 +10,10 @@ type Topic struct {
 	ChallangeId   uint64       `gorm:"column:challange_id; not null; default: 0"`
 	ChallangeSent int64        `gorm:"column:challange_sent; not null; default: 0"`
 	PromptId      int          `gorm:"column:prompt_id; not null; default:0"`
+	ReviewId      int          `gorm:"column:review_id; not null; default:0"`
+	RiskDigest    string       `gorm:"column:risk_digest;size:64"`
+	RiskTerm      string       `gorm:"column:risk_term;size:100"`
+	RiskUntil     int64        `gorm:"column:risk_until;not null;default:0"`
 
 	IsBan        bool   `gorm:"column:is_ban; not null"`
 	LanguageCode string `gorm:"column:language_code; not null"`
@@ -24,4 +28,11 @@ func (topic *Topic) MarkVerified() {
 	topic.ChallangeId = 0
 	topic.ChallangeSent = 0
 	topic.PromptId = 0
+	topic.ReviewId = 0
+}
+
+func (topic *Topic) ClearRisk() {
+	topic.RiskDigest = ""
+	topic.RiskTerm = ""
+	topic.RiskUntil = 0
 }

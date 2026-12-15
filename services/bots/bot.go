@@ -16,7 +16,8 @@ import (
 type Bot struct {
 	*model.BotConfig
 	*BotAPI
-	captcha verification.Config
+	captcha   verification.Config
+	riskWords []model.RiskWord
 }
 
 func Recover() {
@@ -53,9 +54,17 @@ func (bot *Bot) handleUpdate(update *botapi.Update) {
 		}
 
 		switch {
+		case update.CallbackQuery != nil:
+			bot.handleReviewButton(update.CallbackQuery)
 		case update.Message != nil:
+			if bot.handleManagement(update.Message) {
+				return
+			}
 			bot.handleTopicNewMessage(update.Message)
 		case update.EditedMessage != nil:
+			if bot.isReviewTopic(update.EditedMessage.MessageThreadID) {
+				return
+			}
 			bot.handleTopicEditMessage(update.EditedMessage)
 		default:
 			return
@@ -279,6 +288,9 @@ func (bot *Bot) handleUserNewMessage(msg *botapi.Message) {
 	}
 	if msg.Text == "/retry" {
 		bot.sendWelcome(currentChat, translator, msg.From.ID)
+		return
+	}
+	if bot.checkRisk(msg, mediaGroup, currentChat, &topic) {
 		return
 	}
 	if topic.Verification == model.VerificationNotSent && bot.shouldSendCaptcha(msg) {
@@ -547,6 +559,10 @@ func (bot *Bot) handleUserEditMessage(msg *botapi.Message) {
 
 	if message.Id == 0 {
 		bot.sendFailedToEdit(currentChat, translator)
+		return
+	}
+
+	if bot.checkRisk(msg, nil, currentChat, &topic) {
 		return
 	}
 
@@ -1012,7 +1028,15 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 		bot.sendError(currentChat, translator)
 	}
 
-	if topic.Verification != model.VerificationCompleted {
+	if topic.Verification == model.VerificationNotCompleted {
+		if !bot.isAdmin(msg.From.ID) || topic.IsBan {
+			return
+		}
+		if err := bot.completeVerification(&topic); err != nil {
+			bot.sendDatabaseError(currentChat, translator, err)
+			return
+		}
+	} else if topic.Verification != model.VerificationCompleted {
 		topic.MarkVerified()
 		saveTopic(&topic)
 	}

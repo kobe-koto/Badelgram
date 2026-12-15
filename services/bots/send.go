@@ -115,18 +115,6 @@ textOnly:
 	})
 }
 
-func (bot *BotAPI) sendCaptchaNotify(baseChat botapi.BaseChat, translator i18n.Translator) error {
-	text, entities := translator.CaptchaNotify()
-	messageConfig := botapi.MessageConfig{
-		BaseChat: baseChat,
-		Text:     text,
-		Entities: entities,
-	}
-
-	_, err := bot.Send(messageConfig)
-	return err
-}
-
 func (bot *BotAPI) sendCaptchaCompletedNotify(baseChat botapi.BaseChat, translator i18n.Translator) error {
 	text, entities := translator.CaptchaCompletedNotify()
 	messageConfig := botapi.MessageConfig{

@@ -1,6 +1,7 @@
 package bots
 
 import (
+	. "Topicgram/database"
 	"Topicgram/i18n"
 	"Topicgram/model"
 	"Topicgram/services/verification"
@@ -81,6 +82,11 @@ func Load(botConfig *model.BotConfig, captcha verification.Config) error {
 				{Command: "ban", Description: translator.CommandDescription_Ban()},
 				{Command: "unban", Description: translator.CommandDescription_Unban()},
 				{Command: "terminate", Description: translator.CommandDescription_Terminate()},
+				{Command: "risklist", Description: "高风险词列表 · Risk words"},
+				{Command: "riskadd", Description: "添加高风险词 · Add risk word"},
+				{Command: "riskdel", Description: "删除高风险词 · Remove risk word"},
+				{Command: "topicid", Description: "查看当前话题 ID · Topic ID"},
+				{Command: "approve", Description: "通过待审核验证 · Approve"},
 			},
 			Scope: &botapi.BotCommandScope{
 				Type:   "chat",
@@ -96,6 +102,9 @@ func Load(botConfig *model.BotConfig, captcha verification.Config) error {
 		captcha:   captcha,
 	}
 
+	if err := DB().Order("id").Find(&bot.riskWords).Error; err != nil {
+		return err
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	shutdown = cancel
 	go getUpdates(ctx, botapi.UpdateConfig{})

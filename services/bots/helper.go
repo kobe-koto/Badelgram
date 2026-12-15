@@ -83,6 +83,8 @@ func banTopic(topic *model.Topic) error {
 	topic.ChallangeId = 0
 	topic.ChallangeSent = 0
 	topic.PromptId = 0
+	topic.ReviewId = 0
+	topic.ClearRisk()
 
 	if topic.Id == 0 {
 		return DB().Create(topic).Error
