@@ -131,7 +131,7 @@ func main() {
 		}
 	}
 
-	err := bots.Load(conf.Bot)
+	err := bots.Load(conf.Bot, conf.Captcha)
 	if err != nil {
 		clog.Fatal("[Bot][Initial] failed to init bot, error: ", err)
 		return

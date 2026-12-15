@@ -5,9 +5,9 @@ import (
 	"Topicgram/i18n"
 	"Topicgram/model"
 	"Topicgram/services/captcha"
+	"Topicgram/services/verification"
 	"strconv"
 	"strings"
-	"time"
 
 	botapi "github.com/OvyFlash/telegram-bot-api"
 	"gitlab.com/CoiaPrant/clog"
@@ -16,6 +16,7 @@ import (
 type Bot struct {
 	*model.BotConfig
 	*BotAPI
+	captcha verification.Config
 }
 
 func Recover() {
@@ -140,13 +141,7 @@ func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
 	currentChatConfig := botapi.ChatConfig{
 		ChatID: msg.Chat.ID,
 	}
-	currentChat := botapi.BaseChat{
-		ChatConfig: currentChatConfig,
-		ReplyParameters: botapi.ReplyParameters{
-			AllowSendingWithoutReply: true,
-			MessageID:                msg.MessageID,
-		},
-	}
+	currentChat := botapi.BaseChat{ChatConfig: currentChatConfig}
 	currentMessage := botapi.BaseChatMessage{
 		ChatConfig: currentChatConfig,
 		MessageID:  msg.MessageID,
@@ -166,7 +161,8 @@ func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
 		return
 	}
 
-	if topic.Id == 0 || topic.Verification != model.VerificationNotCompleted || topic.ChallangeId == 0 || topic.ChallangeSent == 0 {
+	if msg.Chat.ID != callback.From.ID || topic.Id == 0 || topic.Verification != model.VerificationNotCompleted ||
+		topic.PromptId != msg.MessageID || topic.ChallangeId == 0 {
 		bot.Request(botapi.DeleteMessageConfig{
 			BaseChatMessage: currentMessage,
 		})
@@ -181,58 +177,20 @@ func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
 		return
 	}
 
-	challangeId := topic.ChallangeId
-	notAfter := time.Unix(topic.ChallangeSent, 0).Add(CAPTCHA_DURATION)
-
-	topic.ChallangeSent = 0
-	topic.ChallangeId = 0
-	err = saveTopic(&topic)
-	if err != nil {
+	if !bot.captcha.Active(topic.ChallangeSent) || !captcha.CheckMath(bot.Token, topic.ChallangeId, callback.Data) {
+		topic.ChallangeSent = 0
+		topic.PromptId = 0
+		if err := saveTopic(&topic); err != nil {
+			bot.sendDatabaseError(currentChat, translator, err)
+			return
+		}
+		bot.Request(botapi.DeleteMessageConfig{BaseChatMessage: currentMessage})
+		bot.sendRetry(currentChat, topic.LanguageCode, true)
+		return
+	}
+	if err := bot.completeVerification(&topic); err != nil {
 		bot.sendDatabaseError(currentChat, translator, err)
-		return
 	}
-
-	if time.Now().After(notAfter) {
-		bot.Request(botapi.DeleteMessageConfig{
-			BaseChatMessage: currentMessage,
-		})
-		bot.sendCaptchaFailed(currentChat, translator)
-		return
-	}
-
-	if !captcha.CheckMath(bot.Token, challangeId, callback.Data) {
-		bot.Request(botapi.DeleteMessageConfig{
-			BaseChatMessage: currentMessage,
-		})
-		bot.sendCaptchaFailed(currentChat, translator)
-		return
-	}
-
-	topic.Verification = model.VerificationCompleted
-	err = saveTopic(&topic)
-	if err != nil {
-		bot.sendDatabaseError(currentChat, translator, err)
-		return
-	}
-
-	bot.Request(botapi.DeleteMessageConfig{
-		BaseChatMessage: currentMessage,
-	})
-	bot.sendCaptchaCompleted(currentChat, translator)
-
-	if topic.TopicId == 0 {
-		return
-	}
-
-	botTranslator := i18n.GetOrDefault(bot.LanguageCode)
-	botChatConfig := botapi.ChatConfig{
-		ChatID: bot.GroupId,
-	}
-	botTopic := botapi.BaseChat{
-		ChatConfig:      botChatConfig,
-		MessageThreadID: topic.TopicId,
-	}
-	bot.sendCaptchaCompletedNotify(botTopic, botTranslator)
 }
 
 func (bot *Bot) handleUserNewMessage(msg *botapi.Message) {
@@ -307,41 +265,29 @@ func (bot *Bot) handleUserNewMessage(msg *botapi.Message) {
 		MessageThreadID: topic.TopicId,
 	}
 
-	switch topic.Verification {
-	case model.VerificationNotSent:
-		if bot.shouldSendCaptcha(msg) {
-			description, replyMarkup := bot.captchaMath(translator, &topic)
-			err := bot.sendCaptcha(currentChat, translator, description, replyMarkup)
-			if err != nil {
-				return
-			}
-
-			topic.UserId = msg.From.ID
-			topic.Verification = model.VerificationNotCompleted
-			topic.ChallangeSent = time.Now().Unix()
-			topic.LanguageCode = msg.From.LanguageCode
-
-			err = saveTopic(&topic)
-			if err != nil {
-				bot.sendDatabaseError(currentChat, translator, err)
-				return
-			}
-
-			if topic.TopicId != 0 {
-				bot.sendCaptchaNotify(botTopic, botTranslator)
-			}
-			return
+	if topic.IsBan {
+		bot.sendBanned(currentChat, translator)
+		return
+	}
+	if topic.Verification == model.VerificationNotCompleted {
+		if topic.PromptId != 0 && bot.captcha.Active(topic.ChallangeSent) {
+			bot.sendRetry(currentChat, msg.From.LanguageCode, false)
+		} else {
+			bot.issueChallenge(msg, currentChat, &topic)
 		}
-	case model.VerificationNotCompleted:
-		bot.sendCaptchaNotCompleted(currentChat, translator)
+		return
+	}
+	if msg.Text == "/retry" {
+		bot.sendWelcome(currentChat, translator, msg.From.ID)
+		return
+	}
+	if topic.Verification == model.VerificationNotSent && bot.shouldSendCaptcha(msg) {
+		bot.issueChallenge(msg, currentChat, &topic)
 		return
 	}
 
 retry:
 	switch {
-	case topic.IsBan:
-		bot.sendBanned(currentChat, translator)
-		return
 	case topic.Id == 0:
 		topic.UserId = msg.From.ID
 		topic.LanguageCode = msg.From.LanguageCode
@@ -1067,7 +1013,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 	}
 
 	if topic.Verification != model.VerificationCompleted {
-		topic.Verification = model.VerificationCompleted
+		topic.MarkVerified()
 		saveTopic(&topic)
 	}
 

@@ -4,19 +4,16 @@ import (
 	"Topicgram/i18n"
 	"Topicgram/model"
 	"Topicgram/services/captcha"
+	"crypto/rand"
+	"encoding/binary"
+	"strings"
 	"time"
 
 	botapi "github.com/OvyFlash/telegram-bot-api"
 	"gitlab.com/CoiaPrant/clog"
-	formatter "gitlab.com/CoiaPrant/telegram-bot-formatter"
-	"gitlab.com/go-extension/rand"
 )
 
-const (
-	CAPTCHA_DURATION = time.Minute
-
-	CAPTCHA_OLDER_USER_ID = 1000000000
-)
+const CAPTCHA_OLDER_USER_ID = 1000000000
 
 func (bot *Bot) shouldSendCaptcha(msg *botapi.Message) bool {
 	// Premium bypass
@@ -44,10 +41,67 @@ func (bot *Bot) shouldSendCaptcha(msg *botapi.Message) bool {
 	return true
 }
 
-func (bot *Bot) captchaMath(translator i18n.Translator, topic *model.Topic) (*formatter.Builder, botapi.InlineKeyboardMarkup) {
-	topic.ChallangeId = rand.Crypto.Uint64()
-
+func (bot *Bot) issueChallenge(msg *botapi.Message, chat botapi.BaseChat, topic *model.Topic) {
+	translator := i18n.GetOrDefault(msg.From.LanguageCode)
+	var random [8]byte
+	rand.Read(random[:])
+	topic.ChallangeId = binary.LittleEndian.Uint64(random[:])>>1 | 1
 	problem, replyMarkup := captcha.NewMath(bot.Token, topic.ChallangeId)
-	description := translator.CaptchaMath(CAPTCHA_DURATION, problem)
-	return description, replyMarkup
+	chat.ReplyMarkup = replyMarkup
+	text, entities := translator.Captcha(translator.CaptchaMath(bot.captcha.Duration(), problem))
+	prompt, err := bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, Entities: entities})
+	if err != nil {
+		return
+	}
+	previous := *topic
+	topic.UserId = msg.From.ID
+	topic.Verification = model.VerificationNotCompleted
+	topic.ChallangeSent = time.Now().Unix()
+	topic.LanguageCode = msg.From.LanguageCode
+	topic.PromptId = prompt.MessageID
+	if err := saveTopic(topic); err != nil {
+		bot.deletePrompt(topic)
+		bot.sendDatabaseError(botapi.BaseChat{ChatID: topic.UserId}, translator, err)
+		return
+	}
+	bot.deletePrompt(&previous)
+	if topic.TopicId != 0 {
+		bot.sendCaptchaNotify(botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: topic.TopicId}, i18n.GetOrDefault(bot.LanguageCode))
+	}
+}
+
+func (bot *Bot) deletePrompt(topic *model.Topic) {
+	if topic.PromptId != 0 {
+		bot.Request(botapi.DeleteMessageConfig{
+			ChatConfig: botapi.ChatConfig{ChatID: topic.UserId}, MessageID: topic.PromptId,
+		})
+	}
+}
+
+func (bot *Bot) completeVerification(topic *model.Topic) error {
+	pending := *topic
+	topic.MarkVerified()
+	if err := saveTopic(topic); err != nil {
+		return err
+	}
+	bot.deletePrompt(&pending)
+	bot.sendCaptchaCompleted(botapi.BaseChat{ChatID: topic.UserId}, i18n.GetOrDefault(topic.LanguageCode))
+	if topic.TopicId != 0 {
+		bot.sendCaptchaCompletedNotify(botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: topic.TopicId}, i18n.GetOrDefault(bot.LanguageCode))
+	}
+	return nil
+}
+
+func (bot *Bot) sendRetry(chat botapi.BaseChat, language string, failed bool) {
+	text := "Please finish verification first. Send /retry once the challenge expires."
+	if failed {
+		text = "Verification failed or expired. Send /retry or resend your message to try again."
+	}
+	if strings.HasPrefix(language, "zh") {
+		text = "请先完成验证。超时后可发送 /retry 重新验证。"
+		if failed {
+			text = "验证失败或已超时，发送 /retry 或重发消息即可重新验证。"
+		}
+	}
+	bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text})
 }

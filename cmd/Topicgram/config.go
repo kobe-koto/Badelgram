@@ -3,6 +3,7 @@ package main
 import (
 	"Topicgram/config"
 	"Topicgram/model"
+	"Topicgram/services/verification"
 )
 
 type Config struct {
@@ -15,7 +16,8 @@ type Config struct {
 		Oracle   *config.Oracle
 	}
 
-	Bot *model.BotConfig
+	Bot     *model.BotConfig
+	Captcha verification.Config
 
 	Security struct {
 		InsecureSkipVerify bool

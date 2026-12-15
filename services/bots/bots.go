@@ -3,6 +3,7 @@ package bots
 import (
 	"Topicgram/i18n"
 	"Topicgram/model"
+	"Topicgram/services/verification"
 	"Topicgram/utils"
 	"context"
 	"fmt"
@@ -17,7 +18,10 @@ var (
 	shutdown context.CancelFunc
 )
 
-func Load(botConfig *model.BotConfig) error {
+func Load(botConfig *model.BotConfig, captcha verification.Config) error {
+	if err := captcha.Prepare(); err != nil {
+		return err
+	}
 	options := make([]botapi.BotAPIOption, 0, 3)
 	options = append(options, botapi.WithHTTPClient(utils.BotClient))
 	if clog.Level() == clog.LevelDebug {
@@ -89,6 +93,7 @@ func Load(botConfig *model.BotConfig) error {
 	bot = &Bot{
 		BotConfig: botConfig,
 		BotAPI:    NewBotAPI(b),
+		captcha:   captcha,
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())

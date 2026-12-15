@@ -82,6 +82,7 @@ func banTopic(topic *model.Topic) error {
 	topic.Verification = model.VerificationNotSent
 	topic.ChallangeId = 0
 	topic.ChallangeSent = 0
+	topic.PromptId = 0
 
 	if topic.Id == 0 {
 		return DB().Create(topic).Error
@@ -97,9 +98,7 @@ func unbanTopic(topic *model.Topic) error {
 		return DB().Delete(topic).Error
 	}
 
-	topic.Verification = model.VerificationCompleted
-	topic.ChallangeId = 0
-	topic.ChallangeSent = 0
+	topic.MarkVerified()
 	return DB().Save(topic).Error
 }
 
