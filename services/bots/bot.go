@@ -18,6 +18,7 @@ type Bot struct {
 	*BotAPI
 	captcha   verification.Config
 	riskWords wordList
+	banWords  wordList
 }
 
 func Recover() {
@@ -64,7 +65,8 @@ func (bot *Bot) handleUpdate(update *botapi.Update) {
 			}
 			bot.handleTopicNewMessage(update.Message)
 		case update.EditedMessage != nil:
-			if bot.isReviewTopic(update.EditedMessage.MessageThreadID) || isWordCommand(update.EditedMessage) {
+			command, _, _ := managementCommand(update.EditedMessage)
+			if bot.isReviewTopic(update.EditedMessage.MessageThreadID) || bot.listForCommand(command) != nil {
 				return
 			}
 			bot.handleTopicEditMessage(update.EditedMessage)
@@ -238,17 +240,14 @@ func (bot *Bot) handleUserNewMessage(msg *botapi.Message) {
 		return
 	}
 
-	if strings.HasPrefix(msg.Text, "/") {
-		command, _, _ := strings.Cut(msg.Text, " ")
-		switch command {
-		case "/start", "/help":
-			bot.sendWelcome(currentChat, translator, msg.From.ID)
-			return
-		}
-	}
-
+	command, _, _ := strings.Cut(msg.Text, " ")
+	welcome := command == "/start" || command == "/help"
 	if bot.GroupId == 0 {
-		bot.sendNoForwardGroup(currentChat, translator)
+		if welcome {
+			bot.sendWelcome(currentChat, translator, msg.From.ID)
+		} else {
+			bot.sendNoForwardGroup(currentChat, translator)
+		}
 		return
 	}
 
@@ -277,8 +276,12 @@ func (bot *Bot) handleUserNewMessage(msg *botapi.Message) {
 		MessageThreadID: topic.TopicId,
 	}
 
-	if topic.IsBan {
-		bot.sendBanned(currentChat, translator)
+	text := bot.wordText(msg, mediaGroup)
+	if bot.checkBan(msg, text, currentChat, &topic) {
+		return
+	}
+	if welcome {
+		bot.sendWelcome(currentChat, translator, msg.From.ID)
 		return
 	}
 	if topic.Verification == model.VerificationNotCompleted {
@@ -293,7 +296,7 @@ func (bot *Bot) handleUserNewMessage(msg *botapi.Message) {
 		bot.sendWelcome(currentChat, translator, msg.From.ID)
 		return
 	}
-	if bot.checkRisk(msg, mediaGroup, currentChat, &topic) {
+	if bot.checkRisk(msg, text, currentChat, &topic) {
 		return
 	}
 	if topic.Verification == model.VerificationNotSent && bot.shouldSendCaptcha(msg) {
@@ -542,14 +545,12 @@ func (bot *Bot) handleUserEditMessage(msg *botapi.Message) {
 		return
 	}
 
-	switch {
-	case topic.Id == 0,
-		topic.TopicId == 0,
-		topic.Verification != model.VerificationCompleted:
-		bot.sendFailedToEdit(currentChat, translator)
+	text := bot.wordText(msg, nil)
+	if bot.checkBan(msg, text, currentChat, &topic) {
 		return
-	case topic.IsBan:
-		bot.sendBanned(currentChat, translator)
+	}
+	if topic.Id == 0 || topic.TopicId == 0 || topic.Verification != model.VerificationCompleted {
+		bot.sendFailedToEdit(currentChat, translator)
 		return
 	}
 
@@ -565,7 +566,7 @@ func (bot *Bot) handleUserEditMessage(msg *botapi.Message) {
 		return
 	}
 
-	if bot.checkRisk(msg, nil, currentChat, &topic) {
+	if bot.checkRisk(msg, text, currentChat, &topic) {
 		return
 	}
 
@@ -837,6 +838,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 			}
 
 			if topic.TopicId != 0 {
+				currentForum.MessageThreadID = topic.TopicId
 				bot.Request(botapi.ReopenForumTopicConfig{
 					BaseForum: currentForum,
 				})
@@ -937,15 +939,15 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 		command, _, _ := strings.Cut(msg.Text, " ")
 		switch command {
 		case "/ban", "/ban@" + bot.Self.UserName:
-			bot.Request(botapi.DeleteForumTopicConfig{
-				BaseForum: currentForum,
-			})
-			topic.TopicId = 0
-
 			if topic.IsBan {
 				bot.sendBanUser(currentChat, translator, topic.UserId)
 				return
 			}
+
+			bot.Request(botapi.DeleteForumTopicConfig{
+				BaseForum: currentForum,
+			})
+			topic.TopicId = 0
 
 			err = bot.banTopic(&topic)
 			if err != nil {
@@ -1006,6 +1008,10 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 		}
 	}
 
+	if topic.IsBan {
+		return
+	}
+
 	if msg.HasProtectedContent {
 		bot.sendForwardForbidden(currentChat, translator)
 		return
@@ -1031,7 +1037,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 	}
 
 	if topic.Verification == model.VerificationNotCompleted {
-		if !bot.isAdmin(msg.From.ID) || topic.IsBan {
+		if !bot.isAdmin(msg.From.ID) {
 			return
 		}
 		if err := bot.completeVerification(&topic); err != nil {
@@ -1204,7 +1210,7 @@ func (bot *Bot) handleTopicEditMessage(msg *botapi.Message) {
 		return
 	}
 
-	if topic.Id == 0 {
+	if topic.Id == 0 || topic.IsBan {
 		return
 	}
 

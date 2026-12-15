@@ -7,3 +7,4 @@ type Word struct {
 }
 
 type RiskWord Word
+type BanWord Word

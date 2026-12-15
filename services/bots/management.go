@@ -37,23 +37,25 @@ func managementCommand(msg *botapi.Message) (string, string, string) {
 		text = text[:index]
 	}
 	command, target, _ := strings.Cut(text, "@")
-	return command, target, argument
+	return strings.ToLower(command), target, argument
 }
 
-func isWordCommand(msg *botapi.Message) bool {
-	command, _, _ := managementCommand(msg)
+func (bot *Bot) listForCommand(command string) *wordList {
 	switch command {
 	case "/riskadd", "/riskdel", "/risklist":
-		return true
+		return &bot.riskWords
+	case "/banadd", "/bandel", "/banlist":
+		return &bot.banWords
 	}
-	return false
+	return nil
 }
 
 func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 	review := bot.isReviewTopic(msg.MessageThreadID)
 	command, target, argument := managementCommand(msg)
+	list := bot.listForCommand(command)
 	if target != "" && !strings.EqualFold(target, bot.Self.UserName) {
-		return review || isWordCommand(msg)
+		return review || list != nil
 	}
 	switch command {
 	case "/unban":
@@ -70,7 +72,7 @@ func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 		return true
 	case "/topicid", "/approve":
 	default:
-		if !isWordCommand(msg) {
+		if list == nil {
 			return review
 		}
 	}
@@ -91,55 +93,62 @@ func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 			result = bot.approve(userID, 0, 0)
 		}
 	default:
-		result = bot.manageWords(command, argument)
+		result = bot.manageWords(list, command, argument)
 	}
 	chat.ProtectContent = true
 	bot.Send(botapi.MessageConfig{BaseChat: chat, Text: result, LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true}})
 	return true
 }
 
-func (bot *Bot) manageWords(command, argument string) string {
-	bot.topic.Lock()
-	defer bot.topic.Unlock()
-
-	return bot.riskWords.manage(command, argument)
-}
-
-func (bot *Bot) checkRisk(msg *botapi.Message, group *MediaGroup, chat botapi.BaseChat, topic *model.Topic) bool {
-	if len(bot.riskWords.entries) == 0 {
-		return false
-	}
-	text := msg.Text + "\n" + msg.Caption
-	if group != nil {
-		var captions []string
-		group.Lock()
-		for _, item := range group.Messages {
-			captions = append(captions, item.Caption)
-		}
-		group.Unlock()
-		text = strings.Join(captions, "\n")
-	}
-	text = strings.ToLower(text)
-	for _, word := range bot.riskWords.entries {
-		if !strings.Contains(text, word.Term) {
-			continue
-		}
-		digest := fmt.Sprintf("%x", sha256.Sum256([]byte(text)))
-		if topic.RiskDigest == digest && topic.RiskUntil > time.Now().Unix() && topic.Verification == model.VerificationCompleted {
-			topic.ClearRisk()
-			if err := saveTopic(topic); err != nil {
-				bot.sendDatabaseError(chat, i18n.GetOrDefault(msg.From.LanguageCode), err)
-				return true
-			}
-			return false
-		}
-		topic.RiskDigest = digest
-		topic.RiskTerm = word.Term
-		topic.RiskUntil = 0
-		bot.issueChallenge(msg, chat, topic)
+func (bot *Bot) checkBan(msg *botapi.Message, text string, chat botapi.BaseChat, topic *model.Topic) bool {
+	if topic.IsBan {
+		bot.sendBanned(chat, i18n.GetOrDefault(msg.From.LanguageCode))
 		return true
 	}
-	return false
+	word := bot.banWords.match(text)
+	if word == nil {
+		return false
+	}
+	topic.UserId = msg.From.ID
+	topic.LanguageCode = msg.From.LanguageCode
+	translator := i18n.GetOrDefault(topic.LanguageCode)
+	if err := bot.banTopic(topic); err != nil {
+		bot.sendDatabaseError(chat, translator, err)
+		return true
+	}
+	bot.sendBanned(chat, translator)
+	if topic.TopicId != 0 {
+		bot.Request(botapi.CloseForumTopicConfig{BaseForum: botapi.BaseForum{
+			ChatConfig: botapi.ChatConfig{ChatID: bot.GroupId}, MessageThreadID: topic.TopicId,
+		}})
+	}
+	bot.Send(botapi.MessageConfig{
+		BaseChat:           botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: bot.captcha.ReviewTopicId, ProtectContent: true},
+		Text:               fmt.Sprintf("已自动封禁 · 命中封禁词「%s」%s\n用户 ID %d\n如需解封，请在常规话题发送 /unban %d", word.Term, wordReason(*word), topic.UserId, topic.UserId),
+		LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true},
+	})
+	return true
+}
+
+func (bot *Bot) checkRisk(msg *botapi.Message, text string, chat botapi.BaseChat, topic *model.Topic) bool {
+	word := bot.riskWords.match(text)
+	if word == nil {
+		return false
+	}
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(text)))
+	if topic.RiskDigest == digest && topic.RiskUntil > time.Now().Unix() && topic.Verification == model.VerificationCompleted {
+		topic.ClearRisk()
+		if err := saveTopic(topic); err != nil {
+			bot.sendDatabaseError(chat, i18n.GetOrDefault(msg.From.LanguageCode), err)
+			return true
+		}
+		return false
+	}
+	topic.RiskDigest = digest
+	topic.RiskTerm = word.Term
+	topic.RiskUntil = 0
+	bot.issueChallenge(msg, chat, topic)
+	return true
 }
 
 func (bot *Bot) sendReview(topic *model.Topic) {

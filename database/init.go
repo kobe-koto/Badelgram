@@ -23,7 +23,7 @@ func InitDB(config config.Database) error {
 		return err
 	}
 
-	if err := connection.AutoMigrate(model.Topic{}, model.Msg{}, model.RiskWord{}); err != nil {
+	if err := connection.AutoMigrate(model.Topic{}, model.Msg{}, model.RiskWord{}, model.BanWord{}); err != nil {
 		return err
 	}
 	db = connection

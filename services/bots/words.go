@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	botapi "github.com/OvyFlash/telegram-bot-api"
 )
 
 type wordList struct {
@@ -23,6 +25,32 @@ func (list *wordList) load() error {
 
 func (list *wordList) index(term string) int {
 	return slices.IndexFunc(list.entries, func(word model.Word) bool { return word.Term == term })
+}
+
+func (bot *Bot) wordText(msg *botapi.Message, group *MediaGroup) string {
+	if len(bot.banWords.entries) == 0 && len(bot.riskWords.entries) == 0 {
+		return ""
+	}
+	if group == nil {
+		return strings.ToLower(msg.Text + "\n" + msg.Caption)
+	}
+	group.Lock()
+	defer group.Unlock()
+	captions := make([]string, 0, len(group.Messages))
+	for _, item := range group.Messages {
+		captions = append(captions, item.Caption)
+	}
+	return strings.ToLower(strings.Join(captions, "\n"))
+}
+
+func (list *wordList) match(text string) *model.Word {
+	for index := range list.entries {
+		word := &list.entries[index]
+		if strings.Contains(text, word.Term) {
+			return word
+		}
+	}
+	return nil
 }
 
 func wordReason(word model.Word) string {
@@ -47,7 +75,10 @@ func (list *wordList) page(argument string) string {
 	return text.String()
 }
 
-func (list *wordList) manage(command, argument string) string {
+func (bot *Bot) manageWords(list *wordList, command, argument string) string {
+	bot.topic.Lock()
+	defer bot.topic.Unlock()
+
 	action := strings.TrimPrefix(command, "/"+list.prefix)
 	if action == "list" {
 		return list.page(argument)

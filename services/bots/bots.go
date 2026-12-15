@@ -84,6 +84,9 @@ func Load(botConfig *model.BotConfig, captcha verification.Config) error {
 				{Command: "risklist", Description: "高风险词列表 · Risk words"},
 				{Command: "riskadd", Description: "添加高风险词或更新原因 · 词组 | 原因"},
 				{Command: "riskdel", Description: "删除高风险词 · Remove risk word"},
+				{Command: "banlist", Description: "封禁词列表 · Ban words"},
+				{Command: "banadd", Description: "添加封禁词或更新原因 · 词组 | 原因"},
+				{Command: "bandel", Description: "删除封禁词 · Remove ban word"},
 				{Command: "topicid", Description: "查看当前话题 ID · Topic ID"},
 				{Command: "approve", Description: "通过待审核验证 · Approve"},
 			},
@@ -100,9 +103,13 @@ func Load(botConfig *model.BotConfig, captcha verification.Config) error {
 		BotAPI:    NewBotAPI(b),
 		captcha:   captcha,
 		riskWords: wordList{prefix: "risk", label: "高风险词", model: &model.RiskWord{}},
+		banWords:  wordList{prefix: "ban", label: "封禁词", model: &model.BanWord{}},
 	}
 
 	if err := bot.riskWords.load(); err != nil {
+		return err
+	}
+	if err := bot.banWords.load(); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
