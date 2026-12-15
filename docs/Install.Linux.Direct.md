@@ -1,5 +1,7 @@
 # Linux 直接安装教程
 
+> 当前版本通过 `getUpdates` 接收消息。完成第 1 步后，请按 [config.json 配置指南](Configuration.md)配置并启动服务。下方旧版示例中的 `Web`、`Bot.WebHook` 和证书设置已不适用。
+
 ## 安装
 
 1. 执行安装命令

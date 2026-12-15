@@ -1,5 +1,7 @@
 # Linux 宝塔面板安装教程
 
+> 当前版本通过 `getUpdates` 接收消息。安装程序后，请按 [config.json 配置指南](Configuration.md)配置并启动服务。只有 Mini App 需要 HTTPS 站点，请使用[验证页面的反向代理配置](Configuration.md#配置-https-反向代理)。下方旧版 Webhook 和 Unix Socket 示例已不适用。
+
 ## 准备工作
 
 预装软件
