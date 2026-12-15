@@ -1,0 +1,26 @@
+{
+    "Database": {
+        "Type": "sqlite3",
+        "SQLite3": {
+            "File": "sqlite.db"
+        }
+    },
+    "Bot": {
+        "Token": "",
+        "GroupId": 0,
+        "LanguageCode": "zh-hans"
+    },
+    "Captcha": {
+        "Timeout": 300,
+        "ReviewTopicId": 0,
+        "MiniApp": {
+            "PublicURL": "https://verify.example.com",
+            "Listen": "127.0.0.1:8080",
+            "TrustBiometrics": false,
+            "Turnstile": null,
+            "Sudoku": {
+                "Difficulty": "easy"
+            }
+        }
+    }
+}

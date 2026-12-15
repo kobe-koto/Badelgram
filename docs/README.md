@@ -1,5 +1,7 @@
 # 目录
 
+- [验证、风险词与人工审核](Verification.md)：Mini App、超时重试和管理群命令。
+
 ## 部署
 
 ### Linux
