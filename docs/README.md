@@ -1,7 +1,7 @@
 # 目录
 
 - [config.json 详细配置指南](Configuration.md)涵盖首次配置、数据库、Mini App 反向代理、启动检查和常见故障。
-- [验证、风险词与人工审核](Verification.md)：Mini App、超时重试和管理群命令。
+- [验证、风险词、封禁词与人工审核](Verification.md)涵盖 Mini App、超时重试和管理群命令。
 
 ## 部署
 
