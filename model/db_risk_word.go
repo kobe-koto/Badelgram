@@ -1,6 +1,9 @@
 package model
 
-type RiskWord struct {
-	Id   int64  `gorm:"column:id;primaryKey"`
-	Term string `gorm:"column:term;size:100;not null;uniqueIndex"`
+type Word struct {
+	Id     int64  `gorm:"column:id;primaryKey"`
+	Term   string `gorm:"column:term;size:100;not null;uniqueIndex"`
+	Reason string `gorm:"column:reason;size:200" json:"-"`
 }
+
+type RiskWord Word

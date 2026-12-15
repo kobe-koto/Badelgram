@@ -6,11 +6,10 @@ import (
 	"Topicgram/model"
 	"crypto/sha256"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
+	"unicode"
 
 	botapi "github.com/OvyFlash/telegram-bot-api"
 	"gitlab.com/CoiaPrant/clog"
@@ -27,10 +26,35 @@ func (bot *Bot) isAdmin(userID int64) bool {
 	return err == nil && (member.Status == "creator" || member.Status == "administrator")
 }
 
+func managementCommand(msg *botapi.Message) (string, string, string) {
+	text := strings.TrimSpace(msg.Text)
+	if text == "" {
+		text = strings.TrimSpace(msg.Caption)
+	}
+	var argument string
+	if index := strings.IndexFunc(text, unicode.IsSpace); index >= 0 {
+		argument = strings.TrimSpace(text[index:])
+		text = text[:index]
+	}
+	command, target, _ := strings.Cut(text, "@")
+	return command, target, argument
+}
+
+func isWordCommand(msg *botapi.Message) bool {
+	command, _, _ := managementCommand(msg)
+	switch command {
+	case "/riskadd", "/riskdel", "/risklist":
+		return true
+	}
+	return false
+}
+
 func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 	review := bot.isReviewTopic(msg.MessageThreadID)
-	command, argument, _ := strings.Cut(strings.TrimSpace(msg.Text), " ")
-	command = strings.TrimSuffix(command, "@"+bot.Self.UserName)
+	command, target, argument := managementCommand(msg)
+	if target != "" && !strings.EqualFold(target, bot.Self.UserName) {
+		return review || isWordCommand(msg)
+	}
 	switch command {
 	case "/unban":
 		if review {
@@ -44,16 +68,17 @@ func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 			Text:     "仅群主或管理员可以解封。",
 		})
 		return true
-	case "/riskadd", "/riskdel", "/risklist", "/topicid", "/approve":
+	case "/topicid", "/approve":
 	default:
-		return review
+		if !isWordCommand(msg) {
+			return review
+		}
 	}
 	chat := botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: msg.MessageThreadID}
 	if msg.From == nil || !bot.isAdmin(msg.From.ID) {
 		bot.Send(botapi.MessageConfig{BaseChat: chat, Text: "仅群主或管理员可用，请使用个人身份操作。"})
 		return true
 	}
-	argument = strings.TrimSpace(argument)
 	var result string
 	switch command {
 	case "/topicid":
@@ -68,7 +93,8 @@ func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 	default:
 		result = bot.manageWords(command, argument)
 	}
-	bot.Send(botapi.MessageConfig{BaseChat: chat, Text: result})
+	chat.ProtectContent = true
+	bot.Send(botapi.MessageConfig{BaseChat: chat, Text: result, LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true}})
 	return true
 }
 
@@ -76,48 +102,11 @@ func (bot *Bot) manageWords(command, argument string) string {
 	bot.topic.Lock()
 	defer bot.topic.Unlock()
 
-	if command == "/risklist" {
-		const size = 15
-		pages := max(1, (len(bot.riskWords)+size-1)/size)
-		page, _ := strconv.Atoi(argument)
-		page = min(pages, max(1, page))
-		start := (page - 1) * size
-		var text strings.Builder
-		fmt.Fprintf(&text, "高风险词 · 共 %d 个 · 第 %d/%d 页\n", len(bot.riskWords), page, pages)
-		for _, word := range bot.riskWords[start:min(start+size, len(bot.riskWords))] {
-			fmt.Fprintf(&text, "\n• %s", word.Term)
-		}
-		text.WriteString("\n\n/riskadd 词语\n/riskdel 词语\n/risklist 页码")
-		return text.String()
-	}
-	term := strings.ToLower(argument)
-	if term == "" || utf8.RuneCountInString(term) > 100 || strings.ContainsAny(term, "\r\n\x00") {
-		return "请在命令后加空格和一个词组，最多 100 个字符。"
-	}
-	index := slices.IndexFunc(bot.riskWords, func(word model.RiskWord) bool { return word.Term == term })
-	if command == "/riskdel" {
-		if index < 0 {
-			return "未找到该词。"
-		}
-		if err := DB().Delete(&bot.riskWords[index]).Error; err != nil {
-			return "删除失败，请检查数据库。"
-		}
-		bot.riskWords = slices.Delete(bot.riskWords, index, index+1)
-		return "已删除高风险词。"
-	}
-	if index >= 0 {
-		return "该词已在列表中。"
-	}
-	word := model.RiskWord{Term: term}
-	if err := DB().Create(&word).Error; err != nil {
-		return "添加失败，请检查数据库。"
-	}
-	bot.riskWords = append(bot.riskWords, word)
-	return "已添加高风险词。"
+	return bot.riskWords.manage(command, argument)
 }
 
 func (bot *Bot) checkRisk(msg *botapi.Message, group *MediaGroup, chat botapi.BaseChat, topic *model.Topic) bool {
-	if len(bot.riskWords) == 0 {
+	if len(bot.riskWords.entries) == 0 {
 		return false
 	}
 	text := msg.Text + "\n" + msg.Caption
@@ -131,7 +120,7 @@ func (bot *Bot) checkRisk(msg *botapi.Message, group *MediaGroup, chat botapi.Ba
 		text = strings.Join(captions, "\n")
 	}
 	text = strings.ToLower(text)
-	for _, word := range bot.riskWords {
+	for _, word := range bot.riskWords.entries {
 		if !strings.Contains(text, word.Term) {
 			continue
 		}
@@ -162,9 +151,9 @@ func (bot *Bot) sendReview(topic *model.Topic) {
 		}
 		return
 	}
-	chat := botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: bot.captcha.ReviewTopicId}
+	chat := botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: bot.captcha.ReviewTopicId, ProtectContent: true}
 	chat.ReplyMarkup = reviewKeyboard(topic)
-	card, err := bot.Send(botapi.MessageConfig{BaseChat: chat, Text: reviewText(topic, "待审核")})
+	card, err := bot.Send(botapi.MessageConfig{BaseChat: chat, Text: bot.reviewText(topic, "待审核"), LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true}})
 	if err != nil {
 		return
 	}
@@ -183,10 +172,13 @@ func reviewKeyboard(topic *model.Topic) botapi.InlineKeyboardMarkup {
 	))
 }
 
-func reviewText(topic *model.Topic, status string) string {
+func (bot *Bot) reviewText(topic *model.Topic, status string) string {
 	reason := "首次验证"
 	if topic.RiskTerm != "" {
 		reason = "命中高风险词「" + topic.RiskTerm + "」"
+		if index := bot.riskWords.index(topic.RiskTerm); index >= 0 {
+			reason += wordReason(bot.riskWords.entries[index])
+		}
 	}
 	return fmt.Sprintf("%s · %s\n用户 ID %d", status, reason, topic.UserId)
 }
@@ -197,8 +189,9 @@ func (bot *Bot) updateReview(topic *model.Topic, status string) {
 	}
 	keyboard := reviewKeyboard(topic)
 	bot.Request(botapi.EditMessageTextConfig{
-		BaseEdit: botapi.BaseEdit{ChatID: bot.GroupId, MessageID: topic.ReviewId, ReplyMarkup: &keyboard},
-		Text:     reviewText(topic, status),
+		BaseEdit:           botapi.BaseEdit{ChatID: bot.GroupId, MessageID: topic.ReviewId, ReplyMarkup: &keyboard},
+		Text:               bot.reviewText(topic, status),
+		LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true},
 	})
 }
 

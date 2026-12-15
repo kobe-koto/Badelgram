@@ -17,7 +17,7 @@ type Bot struct {
 	*model.BotConfig
 	*BotAPI
 	captcha   verification.Config
-	riskWords []model.RiskWord
+	riskWords wordList
 }
 
 func Recover() {
@@ -64,7 +64,7 @@ func (bot *Bot) handleUpdate(update *botapi.Update) {
 			}
 			bot.handleTopicNewMessage(update.Message)
 		case update.EditedMessage != nil:
-			if bot.isReviewTopic(update.EditedMessage.MessageThreadID) {
+			if bot.isReviewTopic(update.EditedMessage.MessageThreadID) || isWordCommand(update.EditedMessage) {
 				return
 			}
 			bot.handleTopicEditMessage(update.EditedMessage)
