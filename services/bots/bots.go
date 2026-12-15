@@ -106,6 +106,10 @@ func Load(botConfig *model.BotConfig, captcha verification.Config) error {
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	if err := bot.startVerificationHTTP(ctx); err != nil {
+		cancel()
+		return err
+	}
 	shutdown = cancel
 	go getUpdates(ctx, botapi.UpdateConfig{})
 

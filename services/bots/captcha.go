@@ -6,6 +6,7 @@ import (
 	"Topicgram/services/captcha"
 	"crypto/rand"
 	"encoding/binary"
+	"fmt"
 	"strings"
 	"time"
 
@@ -47,10 +48,7 @@ func (bot *Bot) issueChallenge(msg *botapi.Message, chat botapi.BaseChat, topic 
 	var random [8]byte
 	rand.Read(random[:])
 	topic.ChallangeId = binary.LittleEndian.Uint64(random[:])>>1 | 1
-	problem, replyMarkup := captcha.NewMath(bot.Token, topic.ChallangeId)
-	chat.ReplyMarkup = replyMarkup
-	text, entities := translator.Captcha(translator.CaptchaMath(bot.captcha.Duration(), problem))
-	prompt, err := bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, Entities: entities})
+	prompt, err := bot.sendChallenge(msg, chat, topic.ChallangeId)
 	if err != nil {
 		return
 	}
@@ -68,6 +66,26 @@ func (bot *Bot) issueChallenge(msg *botapi.Message, chat botapi.BaseChat, topic 
 	bot.deletePrompt(&previous)
 	bot.closeReview(previous, "已重新出题")
 	bot.sendReview(topic)
+}
+
+func (bot *Bot) sendChallenge(msg *botapi.Message, chat botapi.BaseChat, challenge uint64) (botapi.Message, error) {
+	if app := bot.captcha.MiniApp; app != nil {
+		button := "Open verification"
+		text := fmt.Sprintf("Please verify within %d seconds. You can choose any available method.", bot.captcha.Timeout)
+		if strings.HasPrefix(msg.From.LanguageCode, "zh") {
+			button = "打开验证"
+			text = fmt.Sprintf("请选择任意可用方式，在 %d 秒内完成验证。", bot.captcha.Timeout)
+		}
+		chat.ReplyMarkup = map[string]any{"inline_keyboard": [][]map[string]any{{{
+			"text": button, "web_app": map[string]string{"url": fmt.Sprintf("%s/verify/?challenge=%d", app.PublicURL, challenge)},
+		}}}}
+		return bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text})
+	}
+	translator := i18n.GetOrDefault(msg.From.LanguageCode)
+	problem, keyboard := captcha.NewMath(bot.Token, challenge)
+	chat.ReplyMarkup = keyboard
+	text, entities := translator.Captcha(translator.CaptchaMath(bot.captcha.Duration(), problem))
+	return bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, Entities: entities})
 }
 
 func (bot *Bot) deletePrompt(topic *model.Topic) {

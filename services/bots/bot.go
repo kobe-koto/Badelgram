@@ -134,7 +134,7 @@ func (bot *Bot) handleMyChatMember(chatMember *botapi.ChatMemberUpdated) {
 }
 
 func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
-	if len(callback.Data) == 0 {
+	if len(callback.Data) == 0 || bot.captcha.MiniApp != nil {
 		return
 	}
 
