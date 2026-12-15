@@ -38,10 +38,9 @@ print_white() {
 clear
 PROGRAM="Topicgram"
 
-PROJECT_OWNER="CoiaPrant"
-PROJECT_NAME="Topicgram"
-PROJECT_URL="https://gitlab.com/$PROJECT_OWNER/$PROJECT_NAME"
-PROJECT_API_URL="https://gitlab.com/api/v4/projects/$PROJECT_OWNER%2F$PROJECT_NAME"
+PROJECT_REPO="kobe-koto/TopicgramBadel"
+PROJECT_URL="https://github.com/$PROJECT_REPO"
+PROJECT_API_URL="https://api.github.com/repos/$PROJECT_REPO"
 
 service="$PROGRAM"
 offline=0
@@ -121,30 +120,28 @@ print_cyan "$PROGRAM installation script"
 # Install program
 {
     # Prepare program package
-    if [ $offline -eq 0 ]; then
-        # Get latest release version
-        {
-            print_yellow " ** Checking release info..."
+    if [ -n "$version" ]; then
+        tag="v${version#v}"
+    elif [ "$offline" -eq 0 ]; then
+        print_yellow " ** Checking release info..."
+        tag=$(curl -fsSL "$PROJECT_API_URL/releases/latest" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+        if [ -z "$tag" ]; then
+            print_red "Unable to find a release at $PROJECT_URL/releases"
+            exit 1
+        fi
+    fi
 
-            if [ -z "$version" ]; then
-                version=$(curl -sL "$PROJECT_API_URL/releases" | grep "tag_name" | head -n 1 | awk -F ":" '{print $2}' | awk -F "," '{print $1}' | sed 's/\"//g;s/,//g;s/ //g' | awk -F "v" '{print $2}')
-                if [ -z "$version" ]; then
-                    print_red "Unable to get releases info"
-                    exit 1
-                fi
+    download_url="$PROJECT_URL/releases"
+    if [ -n "$tag" ]; then
+        download_url="$PROJECT_URL/releases/download/$tag/${PROGRAM}_${tag#v}_linux_${arch}.tar.gz"
+    fi
 
-                print_white " Detected lastet verion: $version"
-            else
-                print_white " Use the specified verion: $version"
-            fi
-        }
-
+    if [ "$offline" -eq 0 ]; then
         # Download release
         {
-            print_yellow " ** Downloading release..."
+            print_yellow " ** Downloading release $tag..."
 
-            curl -L -o /tmp/$PROGRAM.tar.gz "$PROJECT_URL/-/releases/v$version/downloads/${PROGRAM}_${version}_linux_${arch}.tar.gz"
-            if [ $? -ne 0 ] || [ ! -f "/tmp/$PROGRAM.tar.gz" ]; then
+            if ! curl -fL -o "/tmp/$PROGRAM.tar.gz" "$download_url"; then
                 print_red "Download failed"
                 exit 1
             fi
@@ -152,10 +149,8 @@ print_cyan "$PROGRAM installation script"
     else
         print_yellow " ** Offline installation..."
 
-        [ -z "$version" ] && version="1.0.0"
-
         print_white " Please download package, rename it to '$PROGRAM.tar.gz' and upload it to /tmp"
-        print_white " If you selected version '$version', please open '$PROJECT_URL/-/releases/v$version/downloads/${PROGRAM}_${version}_linux_${arch}.tar.gz' in your browser. Replace the version by yourself!"
+        print_white " Download from: $download_url"
         print_white ""
 
         read -ep " Press [Enter] to continue installation..."
@@ -204,7 +199,7 @@ print_cyan "$PROGRAM installation script"
         cat >/etc/systemd/system/$service.service <<EOF
 [Unit]
 Description=Topicgram
-Documentation=https://gitlab.com/CoiaPrant/Topicgram/
+Documentation=$PROJECT_URL
 After=network.target
 
 [Service]

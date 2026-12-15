@@ -1,5 +1,5 @@
 # Linux 卸载教程
 
 ```shell
-bash <(curl -sSL "https://gitlab.com/CoiaPrant/Topicgram/-/raw/master/scripts/uninstall.sh")
+bash <(curl -fsSL "https://raw.githubusercontent.com/kobe-koto/TopicgramBadel/master/scripts/uninstall.sh")
 ```

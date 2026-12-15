@@ -5,7 +5,7 @@
 1. 执行安装命令
 
 ```shell
-bash <(curl -sSL "https://gitlab.com/CoiaPrant/Topicgram/-/raw/master/scripts/install.sh")
+bash <(curl -fsSL "https://raw.githubusercontent.com/kobe-koto/TopicgramBadel/master/scripts/install.sh")
 ```
 
 ---
