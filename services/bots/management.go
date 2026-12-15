@@ -32,6 +32,18 @@ func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 	command, argument, _ := strings.Cut(strings.TrimSpace(msg.Text), " ")
 	command = strings.TrimSuffix(command, "@"+bot.Self.UserName)
 	switch command {
+	case "/unban":
+		if review {
+			return true
+		}
+		if msg.From != nil && bot.isAdmin(msg.From.ID) {
+			return false
+		}
+		bot.Send(botapi.MessageConfig{
+			BaseChat: botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: msg.MessageThreadID},
+			Text:     "仅群主或管理员可以解封。",
+		})
+		return true
 	case "/riskadd", "/riskdel", "/risklist", "/topicid", "/approve":
 	default:
 		return review

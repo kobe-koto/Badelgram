@@ -831,7 +831,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 				return
 			}
 
-			if topic.Id == 0 {
+			if topic.Id == 0 || !topic.IsBan {
 				bot.sendUnbanUser(currentChat, translator, user_id)
 				return
 			}

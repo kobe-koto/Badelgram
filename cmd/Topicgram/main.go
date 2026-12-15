@@ -142,6 +142,7 @@ func main() {
 	signal.Notify(sigs, syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM, syscall.SIGTRAP)
 
 	<-sigs
+	cron.Stop()
 	bots.Shutdown()
 	clog.Message("Exiting")
 }
