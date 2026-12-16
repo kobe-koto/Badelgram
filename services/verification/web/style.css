@@ -67,17 +67,23 @@ section { background: var(--bg); border-radius: 17px; margin-bottom: 12px; }
 .primary:disabled { opacity: .5; }
 #timer.urgent, #error { color: var(--tg-theme-destructive-text-color, #c85555); }
 .result { display: grid; place-items: center; min-height: 240px; margin: 24px 0 16px; border-radius: 17px; background: var(--bg); color: var(--link); }
-.result svg { width: 96px; height: 96px; stroke-width: 4; animation: result-spin .85s linear infinite; }
-.result-ring { stroke-dasharray: 160 54; }
+.result svg { width: 96px; height: 96px; stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: result-rotate 1.5s linear infinite; }
+.result-ring { stroke-dasharray: 1 200; stroke-dashoffset: 0; animation: result-dash 1.5s ease-in-out infinite; }
 .result-check { opacity: 0; stroke-dasharray: 52; stroke-dashoffset: 52; }
 .result.success { color: #2d9c78; }
 .result.success svg { animation: none; }
-.result.success .result-ring { stroke-dasharray: 214; }
+.result.success .result-ring { animation: none; stroke-dasharray: 214; stroke-dashoffset: 0; }
 .result.success .result-check { opacity: 1; animation: result-check .35s ease-out both; }
-@keyframes result-spin { to { transform: rotate(360deg); } }
+@keyframes result-rotate { to { transform: rotate(360deg); } }
+@keyframes result-dash {
+  0% { stroke-dasharray: 1 200; stroke-dashoffset: 0; }
+  50% { stroke-dasharray: 100 200; stroke-dashoffset: -15; }
+  100% { stroke-dasharray: 100 200; stroke-dashoffset: -125; }
+}
 @keyframes result-check { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .title-exit, .title-enter { animation: none; }
-  .result svg, .result.success .result-check { animation: none; }
+  .result svg, .result-ring, .result.success .result-check { animation: none; }
+  .result-ring { stroke-dasharray: 100 200; stroke-dashoffset: -15; }
   .result.success .result-check { stroke-dashoffset: 0; }
 }
