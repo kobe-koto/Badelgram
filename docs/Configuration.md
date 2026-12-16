@@ -1,6 +1,6 @@
 # Topicgram 的 config.json 配置指南
 
-本文适用于使用 `getUpdates` 接收消息、支持 Mini App 验证的自建版 Topicgram。默认服务名为 `Topicgram`，工作目录为 `/opt/Topicgram`，启动时读取 `/opt/Topicgram/config.json`。修改文件后需要重启服务。
+本文适用于使用 `getUpdates` 接收消息、支持 Mini App 验证的自建版 Topicgram。默认服务名为 `Topicgram`，程序和原始配置位于 `/opt/Topicgram`。新版 systemd unit 以动态用户运行，工作目录为 `/var/lib/Topicgram`，启动时通过 systemd 凭据读取 `/opt/Topicgram/config.json` 的只读副本。修改配置后需要重启服务；旧实例更换 unit 前请先按 [systemd 迁移说明](Systemd.md#现有实例迁移)迁移数据，避免启动空数据库。
 
 ## 首次配置怎么选
 
@@ -50,7 +50,7 @@ cp -ip config.json config.json.bak
 nano config.json
 ```
 
-如果还没有 `config.json`，可用 `install -m 600 examples/mini_app_sqlite3.json config.json` 创建后再编辑。**该命令会覆盖同名文件，仅限首次创建。** 默认服务以 `root` 运行。如改为其他账户，请保证服务账户能读取配置并能写入数据库目录。
+如果还没有 `config.json`，可用 `install -m 600 examples/mini_app_sqlite3.json config.json` 创建后再编辑。**该命令会覆盖同名文件，仅限首次创建。** 配置操作应以 root 执行，原始配置保留 `root:root`、`0600` 权限；systemd 会为动态用户提供只读凭据副本，无需把 Token 开放给 `nobody` 或其他用户。数据库状态目录由 systemd 创建并管理，勿手动绑定临时 UID。
 
 使用 UTF-8 编码的标准 JSON。键名和字符串用双引号，布尔值写 `true` 或 `false`，不要加入注释、尾逗号或重复字段。程序会忽略未知字段，字段拼错可能不会报错。请勿把真实配置、备份或密钥提交到 Git。
 
@@ -294,11 +294,11 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
 
 | `Database.SQLite3` 下的字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `File` | 字符串 | 指定数据库文件路径。示例中的 `sqlite.db` 在默认服务下指向 `/opt/Topicgram/sqlite.db` |
+| `File` | 字符串 | 指定数据库文件路径。示例中的 `sqlite.db` 在新版默认服务下指向 `/var/lib/Topicgram/sqlite.db`；旧 unit 使用 `/opt/Topicgram/sqlite.db` |
 | `BusyTimeout` | 非负整数，毫秒 | 遇到数据库锁时等待的时间。省略或填 `0` 使用 `5000` 毫秒 |
 | `JournalMode` | 字符串 | SQLite 日志模式，省略或留空使用 `WAL` |
 
-相对路径从进程工作目录解析。即使通过 `--config` 指定了另一个目录中的 JSON 文件，数据库路径仍以工作目录为准。运行中的 WAL 数据库可能有尚未合并到主文件的记录，在线备份可使用 SQLite 的 `.backup` 命令。请将备份保存在访问受限的目录中。
+相对路径从进程工作目录解析。即使通过 `--config` 指定了另一个目录中的 JSON 文件，数据库路径仍以工作目录为准。新版 unit 使用 `StateDirectory`，在主机上通常以 `/var/lib/Topicgram` 链接到 `/var/lib/private/Topicgram`，服务停止后仍保留数据。运行中的 WAL 数据库可能有尚未合并到主文件的记录，在线备份可使用 SQLite 的 `.backup` 命令。请将备份保存在访问受限的目录中。使用自定义绝对路径前请阅读 [systemd 路径限制](Systemd.md#自定义路径及兼容性)。
 
 ### MySQL、PostgreSQL 和 Oracle
 
@@ -370,7 +370,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
 
 | 日志或现象 | 检查方法 |
 | --- | --- |
-| `Unable to read config file` | 用 `systemctl cat Topicgram` 核对 `WorkingDirectory`、`ExecStart`、运行账户及配置文件权限 |
+| `Unable to read config file` 或 `CREDENTIALS` 启动错误 | 用 `systemctl cat Topicgram` 核对 `LoadCredential`、`ExecStart` 和原始配置路径；原始文件应由 root 持有且可读 |
 | `Unable to parse config file` | 检查 JSON 语法、编码和字段类型，尤其是带引号的数字及布尔值 |
 | `Unknown database type` 或数据库初始化失败 | 检查 `Database.Type` 小写拼写、配套对象、SQLite 目录权限，或外部数据库连接与建表权限 |
 | `Invalid Bot Token` 或 `Unauthorized` | 确认已填完整的有效 Token，未残留占位符、空格或换行 |

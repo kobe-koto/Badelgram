@@ -1,28 +1,47 @@
 [Unit]
 Description=Topicgram Service
 Documentation=https://github.com/kobe-koto/Badelgram
-After=network.target
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=simple
-User=root
+DynamicUser=yes
 Restart=always
 RestartSec=20s
-TasksMax=infinity
-LimitCPU=infinity
-LimitFSIZE=infinity
-LimitDATA=infinity
-LimitSTACK=infinity
-LimitCORE=infinity
-LimitRSS=infinity
-LimitNOFILE=infinity
-LimitAS=infinity
-LimitNPROC=infinity
-LimitSIGPENDING=infinity
-LimitMSGQUEUE=infinity
-LimitRTTIME=infinity
-WorkingDirectory=/opt/Topicgram
-ExecStart=/opt/Topicgram/Topicgram --config config.json
+StateDirectory=%N
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/%N
+LoadCredential=config.json:/opt/%N/config.json
+ExecStart=/opt/%N/Topicgram --config ${CREDENTIALS_DIRECTORY}/config.json
+UMask=0077
+TasksMax=512
+LimitNOFILE=65536
+LimitCORE=0
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
 
 [Install]
 WantedBy=multi-user.target

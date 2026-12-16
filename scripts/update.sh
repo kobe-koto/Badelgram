@@ -267,7 +267,7 @@ print_cyan "$PROGRAM update script"
     # Configure program
     {
         for SERVICE in ${SERVICES[@]}; do
-            chmod +x /opt/$SERVICE/$PROGRAM
+            chmod 755 "/opt/$SERVICE/$PROGRAM"
         done
     }
 }

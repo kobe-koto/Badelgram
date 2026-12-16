@@ -84,6 +84,11 @@ print_cyan "$PROGRAM installation script"
 {
     print_yellow " ** Checking system info..."
 
+    if [ "$(id -u)" -ne 0 ]; then
+        print_red "Please run this script as root"
+        exit 1
+    fi
+
     # Check architecture
     case $(uname -m) in
     x86_64)
@@ -111,8 +116,14 @@ print_cyan "$PROGRAM installation script"
         exit 1
     fi
 
+    systemd_version=$(systemctl --version | sed -n '1s/^systemd \([0-9][0-9]*\).*/\1/p')
+    if [ -z "$systemd_version" ] || [ "$systemd_version" -lt 247 ]; then
+        print_red "systemd 247 or newer is required for DynamicUser and configuration credentials"
+        exit 1
+    fi
+
     # Check installed
-    while [ -f "/etc/systemd/system/$service.service" ] || [ -d "/opt/$service" ] || [ "$service" == "all" ]; do
+    while [ -f "/etc/systemd/system/$service.service" ] || [ -d "/opt/$service" ] || [ -e "/var/lib/$service" ] || [ -L "/var/lib/$service" ] || [ -e "/var/lib/private/$service" ] || [ "$service" == "all" ]; do
         read -ep " Service '$service' exists or invalid, please enter a new service name: " service
     done
 }
@@ -178,10 +189,19 @@ print_cyan "$PROGRAM installation script"
             exit 1
         fi
 
-        mkdir -p /opt/$service
+        if ! install -d -m 755 "/opt/$service" || ! install -m 755 "$TMP_DIR/$PROGRAM" "/opt/$service/$PROGRAM"; then
+            print_red "Unable to install program"
+            rm -rf "$TMP_DIR"
+            exit 1
+        fi
 
-        cp -f $TMP_DIR/$PROGRAM /opt/$service/$PROGRAM
         [ -d "$TMP_DIR/examples" ] && cp -rf $TMP_DIR/examples /opt/$service/examples
+
+        if ! install -m 644 "$TMP_DIR/systemd/$PROGRAM.service" "/etc/systemd/system/$service.service"; then
+            print_red "Unable to install systemd unit"
+            rm -rf "$TMP_DIR"
+            exit 1
+        fi
 
         rm -f /tmp/$PROGRAM.tar.gz
         rm -rf $TMP_DIR
@@ -189,40 +209,8 @@ print_cyan "$PROGRAM installation script"
 
     # Configure program
     {
-        chmod +x /opt/$service/$PROGRAM
-
-        print_yellow " Please write 'config.json' manually, then run 'systemctl enable --now $service'"
-    }
-
-    # Add system service
-    {
-        cat >/etc/systemd/system/$service.service <<EOF
-[Unit]
-Description=Topicgram
-Documentation=$PROJECT_URL
-After=network.target
-
-[Service]
-Type=simple
-User=root
-Restart=always
-RestartSec=20s
-TasksMax=infinity
-LimitCPU=infinity
-LimitFSIZE=infinity
-LimitDATA=infinity
-LimitSTACK=infinity
-LimitCORE=infinity
-LimitRSS=infinity
-LimitNOFILE=infinity
-LimitAS=infinity
-LimitNPROC=infinity
-LimitSIGPENDING=infinity
-LimitMSGQUEUE=infinity
-LimitRTTIME=infinity
-WorkingDirectory=/opt/$service
-ExecStart=/opt/$service/Topicgram --config config.json
-EOF
+        print_yellow " Please create '/opt/$service/config.json' as root with mode 600, then run 'systemctl enable --now $service'"
+        print_white " The service uses a dynamic user; relative SQLite paths are stored under /var/lib/$service"
     }
 }
 
