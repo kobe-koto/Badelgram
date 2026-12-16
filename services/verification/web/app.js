@@ -113,7 +113,7 @@ function finish(title, message, success = false) {
     ring.style.transform = current.transform
     result.classList.add('success')
     ring.getBoundingClientRect()
-    ring.style.strokeDasharray = '214 0'
+    ring.style.strokeDasharray = '100 0'
   } else {
     result.classList.remove('success')
   }
