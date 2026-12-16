@@ -24,8 +24,10 @@ function setHeading(title, status) {
     return
   }
   const layers = Object.entries(heading).map(([id, value]) => ({
+    container: element(id),
     current: element(id).firstElementChild,
     next: element(id).lastElementChild,
+    height: element(id).getBoundingClientRect().height,
     value
   })).filter(({current, value}) => current.textContent !== value)
   if (!layers.length) return
@@ -33,25 +35,32 @@ function setHeading(title, status) {
     for (const {current, value} of layers) current.textContent = value
     return
   }
-  for (const {current, next, value} of layers) {
+  const animations = []
+  for (const {container, current, next, height, value} of layers) {
     next.textContent = value
     current.classList.add('text-exit')
     next.classList.add('text-enter')
+    animations.push(container.animate([{height: `${height}px`}, {height: `${next.getBoundingClientRect().height}px`}], {
+      duration: 220,
+      easing: getComputedStyle(container).getPropertyValue('--motion-emphasized').trim(),
+      fill: 'both'
+    }))
   }
-  headingTransition = setTimeout(() => {
+  headingTransition = Promise.all(animations.map(animation => animation.finished)).then(() => {
     for (const {current, next} of layers) {
       current.textContent = next.textContent
       current.classList.remove('text-exit')
       next.textContent = ''
       next.classList.remove('text-enter')
     }
+    for (const animation of animations) animation.cancel()
     headingTransition = undefined
     if (headingPending) {
       const pending = headingPending
       headingPending = undefined
       setHeading(pending.title, pending.status)
     }
-  }, 220)
+  })
 }
 
 function showPanel(next) {
