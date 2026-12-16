@@ -91,15 +91,21 @@ func verificationNotice(language string, contentRisk bool) string {
 func (bot *Bot) sendChallenge(msg *botapi.Message, chat botapi.BaseChat, challenge uint64, contentRisk bool) (botapi.Message, error) {
 	if app := bot.captcha.MiniApp; app != nil {
 		button := "Open verification"
-		text := fmt.Sprintf("Verify within %d seconds using any available method. Send /retry after expiry.", bot.captcha.Timeout)
+		builder := formatter.NewBuilder()
+		builder.Textln(verificationNotice(msg.From.LanguageCode, contentRisk)).EOL()
 		if strings.HasPrefix(msg.From.LanguageCode, "zh") {
 			button = "打开验证"
-			text = fmt.Sprintf("请选择任意可用方式，在 %d 秒内完成验证。超时后发送 /retry 可重试。", bot.captcha.Timeout)
+			builder.Textf("请选择任意可用方式，在 %d 秒内完成验证。超时后发送 ", bot.captcha.Timeout)
+			builder.Code("/retry").Text(" 可重试。")
+		} else {
+			builder.Textf("Verify within %d seconds using any available method. Send ", bot.captcha.Timeout)
+			builder.Code("/retry").Text(" after expiry.")
 		}
 		chat.ReplyMarkup = map[string]any{"inline_keyboard": [][]map[string]any{{{
 			"text": button, "web_app": map[string]string{"url": fmt.Sprintf("%s/verify/?challenge=%d", app.PublicURL, challenge)},
 		}}}}
-		return bot.Send(botapi.MessageConfig{BaseChat: chat, Text: verificationNotice(msg.From.LanguageCode, contentRisk) + "\n\n" + text})
+		text, entities := builder.Build()
+		return bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, Entities: entities})
 	}
 	translator := i18n.GetOrDefault(msg.From.LanguageCode)
 	problem, keyboard := captcha.NewMath(bot.Token, challenge)
@@ -139,17 +145,21 @@ func (bot *Bot) completeVerification(topic *model.Topic) error {
 }
 
 func (bot *Bot) sendRetry(chat botapi.BaseChat, language string, failed bool, contentRisk bool) {
-	text := "Please finish verification first. Send /retry once the challenge expires."
+	prefix, suffix := "Please finish verification first. Send ", " once the challenge expires."
 	if failed {
-		text = "Verification failed or expired. Send /retry or resend your message to try again."
+		prefix, suffix = "Verification failed or expired. Send ", " or resend your message to try again."
 	}
 	if strings.HasPrefix(language, "zh") {
-		text = "请先完成验证。超时后可发送 /retry 重新验证。"
+		prefix, suffix = "请先完成验证。超时后可发送 ", " 重新验证。"
 		if failed {
-			text = "验证失败或已超时，发送 /retry 或重发消息即可重新验证。"
+			prefix, suffix = "验证失败或已超时，发送 ", " 或重发消息即可重新验证。"
 		}
 	}
-	bot.Send(botapi.MessageConfig{BaseChat: chat, Text: verificationNotice(language, contentRisk) + "\n\n" + text})
+	builder := formatter.NewBuilder()
+	builder.Textln(verificationNotice(language, contentRisk)).EOL()
+	builder.Text(prefix).Code("/retry").Text(suffix)
+	text, entities := builder.Build()
+	bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, Entities: entities})
 }
 
 func ExpireChallenges() {

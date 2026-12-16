@@ -13,6 +13,7 @@ import (
 
 	botapi "github.com/OvyFlash/telegram-bot-api"
 	"gitlab.com/CoiaPrant/clog"
+	formatter "gitlab.com/CoiaPrant/telegram-bot-formatter"
 )
 
 func (bot *Bot) isReviewTopic(thread int) bool {
@@ -81,22 +82,23 @@ func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 		bot.Send(botapi.MessageConfig{BaseChat: chat, Text: "仅群主或管理员可用，请使用个人身份操作。"})
 		return true
 	}
-	var result string
+	builder := formatter.NewBuilder()
 	switch command {
 	case "/topicid":
-		result = fmt.Sprintf("当前话题 ID 为 %d。请使用独立话题作为审核区。", msg.MessageThreadID)
+		builder.Textf("当前话题 ID 为 %d。请使用独立话题作为审核区。", msg.MessageThreadID)
 	case "/approve":
 		userID, err := strconv.ParseInt(argument, 10, 64)
 		if !review || err != nil || userID <= 0 {
-			result = "请在审核话题使用 /approve 用户ID，或直接点击审核卡片。"
+			builder.Text("请在审核话题使用 ").Code("/approve 用户ID").Text("，或直接点击审核卡片。")
 		} else {
-			result = bot.approve(userID, 0, 0)
+			builder.Text(bot.approve(userID, 0, 0))
 		}
 	default:
-		result = bot.manageWords(list, command, argument)
+		builder = bot.manageWords(list, command, argument)
 	}
+	text, entities := builder.Build()
 	chat.ProtectContent = true
-	bot.Send(botapi.MessageConfig{BaseChat: chat, Text: result, LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true}})
+	bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, Entities: entities, LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true}})
 	return true
 }
 
@@ -122,9 +124,15 @@ func (bot *Bot) checkBan(msg *botapi.Message, text string, chat botapi.BaseChat,
 			ChatConfig: botapi.ChatConfig{ChatID: bot.GroupId}, MessageThreadID: topic.TopicId,
 		}})
 	}
+	builder := formatter.NewBuilder()
+	builder.Textfln("已自动封禁 · 命中封禁词「%s」%s", word.Term, wordReason(*word))
+	builder.Textfln("用户 ID %d", topic.UserId)
+	builder.Text("如需解封，请在常规话题发送 ").Codef("/unban %d", topic.UserId)
+	text, entities := builder.Build()
 	bot.Send(botapi.MessageConfig{
 		BaseChat:           botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: bot.captcha.ReviewTopicId, ProtectContent: true},
-		Text:               fmt.Sprintf("已自动封禁 · 命中封禁词「%s」%s\n用户 ID %d\n如需解封，请在常规话题发送 /unban %d", word.Term, wordReason(*word), topic.UserId, topic.UserId),
+		Text:               text,
+		Entities:           entities,
 		LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true},
 	})
 	return true
@@ -171,12 +179,12 @@ func (bot *Bot) sendReview(topic *model.Topic) {
 	topic.ReviewPhoto = photo
 	if err := saveTopic(topic); err != nil {
 		clog.Errorf("Unable to save review card: %s", err)
-		bot.closeReview(*topic, "保存失败，请用 /approve")
+		bot.closeReview(*topic, "保存失败")
 	}
 }
 
 func (bot *Bot) sendReviewCard(chat botapi.BaseChat, topic *model.Topic) (botapi.Message, bool, error) {
-	text := bot.reviewText(topic, "待审核")
+	text, entities := bot.reviewText(topic, "待审核")
 	photos, err := bot.GetUserProfilePhotos(botapi.UserProfilePhotosConfig{UserID: topic.UserId, Limit: 1})
 	if err == nil && len(photos.Photos) > 0 {
 		var photo botapi.PhotoSize
@@ -186,13 +194,13 @@ func (bot *Bot) sendReviewCard(chat botapi.BaseChat, topic *model.Topic) (botapi
 			}
 		}
 		if photo.FileID != "" {
-			card, err := bot.Send(botapi.PhotoConfig{BaseChat: chat, File: botapi.FileID(photo.FileID), Caption: text})
+			card, err := bot.Send(botapi.PhotoConfig{BaseChat: chat, File: botapi.FileID(photo.FileID), Caption: text, CaptionEntities: entities})
 			if err == nil {
 				return card, true, nil
 			}
 		}
 	}
-	card, err := bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true}})
+	card, err := bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, Entities: entities, LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true}})
 	return card, false, err
 }
 
@@ -204,7 +212,7 @@ func reviewKeyboard(topic *model.Topic) botapi.InlineKeyboardMarkup {
 	))
 }
 
-func (bot *Bot) reviewText(topic *model.Topic, status string) string {
+func (bot *Bot) reviewText(topic *model.Topic, status string) (string, []botapi.MessageEntity) {
 	reason := "首次验证"
 	if topic.RiskTerm != "" {
 		reason = "命中高风险词「" + topic.RiskTerm + "」"
@@ -220,7 +228,13 @@ func (bot *Bot) reviewText(topic *model.Topic, status string) string {
 	if topic.ReviewUsername != "" {
 		username = "@" + topic.ReviewUsername
 	}
-	return fmt.Sprintf("%s · %s\n昵称：%s\n用户名：%s\n用户 ID %d", status, reason, name, username, topic.UserId)
+	builder := formatter.NewBuilder()
+	builder.Text(status)
+	if status == "保存失败" {
+		builder.Text("，请用 ").Codef("/approve %d", topic.UserId)
+	}
+	builder.Textf(" · %s\n昵称：%s\n用户名：%s\n用户 ID %d", reason, name, username, topic.UserId)
+	return builder.Build()
 }
 
 func (bot *Bot) updateReview(topic *model.Topic, status string) {
@@ -237,14 +251,15 @@ func (bot *Bot) editReview(topic *model.Topic, status string, keyboard botapi.In
 		return
 	}
 	edit := botapi.BaseEdit{ChatID: bot.GroupId, MessageID: topic.ReviewId, ReplyMarkup: &keyboard}
-	text := bot.reviewText(topic, status)
+	text, entities := bot.reviewText(topic, status)
 	if topic.ReviewPhoto {
-		bot.Request(botapi.EditMessageCaptionConfig{BaseEdit: edit, Caption: text})
+		bot.Request(botapi.EditMessageCaptionConfig{BaseEdit: edit, Caption: text, CaptionEntities: entities})
 		return
 	}
 	bot.Request(botapi.EditMessageTextConfig{
 		BaseEdit:           edit,
 		Text:               text,
+		Entities:           entities,
 		LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true},
 	})
 }
