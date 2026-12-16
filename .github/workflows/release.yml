@@ -5,6 +5,12 @@ on:
     branches: ['**']
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing version tag to publish (e.g. v2.0.0)'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -27,9 +33,12 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      commit: ${{ steps.version.outputs.commit }}
+      tagged: ${{ steps.version.outputs.tagged }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
           submodules: recursive
           persist-credentials: false
       - uses: actions/setup-go@v5
@@ -38,21 +47,25 @@ jobs:
           check-latest: true
       - name: Set release version
         id: version
+        env:
+          TAGGED_RELEASE: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
+          VERSION_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
-          version="0.0.0-dev.${GITHUB_SHA}"
+          commit="$(git rev-parse HEAD)"
+          version="0.0.0-dev.${commit}"
           prerelease=true
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
-              printf 'Unsupported version tag: %s\n' "$GITHUB_REF_NAME" >&2
+          if [[ "$TAGGED_RELEASE" == true ]]; then
+            if [[ ! "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+              printf 'Unsupported version tag: %s\n' "$VERSION_TAG" >&2
               exit 1
             fi
-            version="${GITHUB_REF_NAME#v}"
+            version="${VERSION_TAG#v}"
             if [[ "${version%%+*}" != *-* ]]; then
               prerelease=false
             fi
           fi
-          printf 'tag=v%s\nversion=%s\nprerelease=%s\n' \
-            "$version" "$version" "$prerelease" >> "$GITHUB_OUTPUT"
+          printf 'tag=v%s\nversion=%s\nprerelease=%s\ncommit=%s\ntagged=%s\n' \
+            "$version" "$version" "$prerelease" "$commit" "$TAGGED_RELEASE" >> "$GITHUB_OUTPUT"
       - name: Download modules
         run: go mod download
       - name: Test
@@ -68,6 +81,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.check.outputs.commit }}
           submodules: recursive
           persist-credentials: false
           fetch-depth: 0
@@ -84,9 +98,10 @@ jobs:
       - name: Build release artifacts
         env:
           GORELEASER_CURRENT_TAG: ${{ needs.check.outputs.tag }}
+          TAGGED_RELEASE: ${{ needs.check.outputs.tagged }}
         run: |
           args=(release --clean --skip=publish)
-          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+          if [[ "$TAGGED_RELEASE" != true ]]; then
             args+=(--snapshot)
           fi
           goreleaser "${args[@]}"
@@ -115,7 +130,7 @@ jobs:
 
   release:
     name: Publish release
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: [check, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -138,7 +153,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.check.outputs.tag }}
           PRERELEASE: ${{ needs.check.outputs.prerelease }}
-          COMMIT_SHA: ${{ github.sha }}
+          COMMIT_SHA: ${{ needs.check.outputs.commit }}
+          TAGGED_RELEASE: ${{ needs.check.outputs.tagged }}
         run: |
           if existing_draft="$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null)"; then
             if [[ "$existing_draft" == false ]]; then
@@ -151,7 +167,7 @@ jobs:
               "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID" > release-notes.md
             if [[ "$PRERELEASE" == true ]]; then
               title="Development ${COMMIT_SHA:0:12}"
-              if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+              if [[ "$TAGGED_RELEASE" == true ]]; then
                 title="$RELEASE_TAG"
               fi
               flags=(--prerelease --target "$COMMIT_SHA")

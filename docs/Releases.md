@@ -7,9 +7,10 @@
 | 任意分支 push | `go test`、`go vet`、Linux amd64 / arm64 构建 | 为 push 的提交创建 `v0.0.0-dev.<完整 SHA>` 预发布 |
 | push `v1.2.3` 等版本标签 | 相同检查与构建 | 创建正式发布，标记为 Latest |
 | push `v1.2.3-rc.1` 等预发布标签 | 相同检查与构建 | 创建对应标签的预发布，不更新 Latest |
+| 手动运行，指定已有版本标签 | 检出标签实际指向的提交，执行相同检查与构建 | 按标签版本发布；正式版本标记为 Latest |
 | Pull request | 相同检查与构建 | 不发布；构建产物保留 7 天 |
 
-分支 push 一次包含多个提交时，为该次 push 的最后一个提交发布。不同提交各自保留独立预发布，不会因后续 push 被覆盖或取消。相同提交推送到多个分支时共用一个预发布。
+分支 push 一次包含多个提交时，为该次 push 的最后一个提交发布。不同提交各自保留独立预发布，不会因后续 push 被覆盖或取消。相同提交推送到多个分支时共用一个预发布。同一提交的分支 push 和版本标签 push 会分别产生开发预发布和标签发布，开发预发布不会替代正式版本。
 
 ## 发布产物
 
@@ -35,6 +36,16 @@ git push origin v1.2.3
 ```
 
 标签必须采用 `v主版本.次版本.修订版本` 格式，可追加 `-rc.1` 等预发布后缀。正式版本会成为 Latest，安装和更新脚本默认下载该版本。预发布不影响默认安装；指定版本可使用 `--version 0.0.0-dev.<完整 SHA>` 或 `--version 1.2.3-rc.1`。
+
+如果远端已有标签，但 Actions 没有对应标签的运行记录，重复 push 同一标签不会产生新的 push 事件，重新运行分支任务也仍然只会发布开发版本。GitHub [不会为一次推送超过三个标签生成标签 push 事件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#push)，因此建议逐个推送版本标签。
+
+补发已有标签时，在 Actions → CI and releases → Run workflow 中选择包含最新工作流的 `master` 分支，并将 `tag` 填为 `v2.0.0`。也可使用 GitHub CLI：
+
+```bash
+gh workflow run release.yml --ref master -f tag=v2.0.0
+```
+
+手动入口需要先将本工作流推送到默认分支。构建源代码、Go 版本、GoReleaser 配置和发布说明中的提交均取自指定标签实际指向的提交；工作流所在分支后续新增的提交不会被混入该版本。不存在的标签或格式不符的版本会失败，已公开的同名 Release 保持原产物。
 
 ## 本地构建
 
