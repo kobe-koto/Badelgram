@@ -1,6 +1,6 @@
 [Unit]
 Description=Topicgram Service
-Documentation=https://github.com/kobe-koto/TopicgramBadel
+Documentation=https://github.com/kobe-koto/Badelgram
 After=network.target
 
 [Service]

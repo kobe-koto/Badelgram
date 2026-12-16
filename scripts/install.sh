@@ -38,7 +38,7 @@ print_white() {
 clear
 PROGRAM="Topicgram"
 
-PROJECT_REPO="kobe-koto/TopicgramBadel"
+PROJECT_REPO="kobe-koto/Badelgram"
 PROJECT_URL="https://github.com/$PROJECT_REPO"
 PROJECT_API_URL="https://api.github.com/repos/$PROJECT_REPO"
 
