@@ -13,6 +13,8 @@ let heading = {
 }
 let headingTransition
 let headingPending
+let activePanel
+let panelAnimations = []
 
 function setHeading(title, status) {
   heading = {title, status}
@@ -52,15 +54,57 @@ function setHeading(title, status) {
   }, 220)
 }
 
+function showPanel(next) {
+  if (activePanel === next) return
+  const container = element('panels')
+  const panels = [element('methods'), element('result')]
+  const visible = panels.filter(panel => !panel.hidden)
+  const height = container.getBoundingClientRect().height
+  const states = new Map(visible.map(panel => {
+    const style = getComputedStyle(panel)
+    return [panel, {opacity: style.opacity, transform: style.transform}]
+  }))
+  for (const animation of panelAnimations) animation.cancel()
+  panelAnimations = []
+  activePanel = next
+  container.classList.remove('transitioning')
+  for (const panel of panels) {
+    panel.hidden = panel !== next
+    panel.inert = panel !== next
+  }
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const nextHeight = container.getBoundingClientRect().height
+  const options = {duration: 260, easing: getComputedStyle(container).getPropertyValue('--motion-emphasized').trim(), fill: 'both'}
+  if (next) panelAnimations.push(next.animate([
+    states.get(next) || {opacity: 0, transform: 'translateY(12px)'},
+    {opacity: 1, transform: 'translateY(0)'}
+  ], options))
+  for (const panel of visible.filter(panel => panel !== next)) {
+    panel.hidden = false
+    panelAnimations.push(panel.animate([states.get(panel), {opacity: 0, transform: 'translateY(-12px)'}], options))
+  }
+  if (visible.length) {
+    container.classList.add('transitioning')
+    panelAnimations.push(container.animate([{height: `${height}px`}, {height: `${nextHeight}px`}], options))
+  }
+  const animations = panelAnimations
+  Promise.all(animations.map(animation => animation.finished)).then(() => {
+    if (panelAnimations !== animations) return
+    for (const panel of panels) panel.hidden = panel !== activePanel
+    container.classList.remove('transitioning')
+    for (const animation of animations) animation.cancel()
+    panelAnimations = []
+  }).catch(() => {})
+}
+
 function finish(title, message, success = false) {
   finished = true
   clearInterval(countdown)
   element('timer').textContent = ''
   element('timer').hidden = true
   setHeading(title, message)
-  element('methods').hidden = true
   const result = element('result')
-  result.hidden = !success
+  showPanel(success ? result : undefined)
   if (success) {
     const ring = result.querySelector('.result-ring')
     const current = getComputedStyle(ring)
@@ -100,11 +144,10 @@ async function submit(method, answer) {
   const previousHeading = heading
   error.textContent = ''
   setHeading('正在提交验证', '正在确认验证结果，请稍候…')
-  element('methods').hidden = true
   element('timer').hidden = true
   const result = element('result')
   result.classList.remove('success')
-  result.hidden = false
+  showPanel(result)
   try {
     await request(method, answer)
     if (finished) return
@@ -113,10 +156,9 @@ async function submit(method, answer) {
   } catch (reason) {
     if (finished) return
     setHeading(previousHeading.title, previousHeading.status)
-    element('methods').hidden = false
-    element('timer').hidden = false
-    result.hidden = true
     error.textContent = reason.message
+    showPanel(element('methods'))
+    element('timer').hidden = false
     if (method === 'turnstile' && turnstileWidget !== undefined && typeof window.turnstile?.reset === 'function') window.turnstile.reset(turnstileWidget)
   } finally {
     sending = false
@@ -282,10 +324,10 @@ async function start() {
   if (finished) return
   const source = options.contentRisk ? '聊天内容' : '账号特征'
   setHeading(heading.title, `由于${source}触发风控规则，请任选一种方式完成验证后继续对话。`)
-  element('methods').hidden = false
   setupSudoku()
   if (options.siteKey) setupTurnstile(options.siteKey)
   if (options.biometrics) setupBiometrics()
+  showPanel(element('methods'))
 }
 
 start().catch(() => {
