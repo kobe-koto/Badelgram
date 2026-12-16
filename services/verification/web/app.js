@@ -8,13 +8,16 @@ let countdown
 let selected
 let turnstileWidget
 
-function finish(title, message) {
+function finish(title, message, success = false) {
   finished = true
   clearInterval(countdown)
   element('timer').textContent = ''
+  element('timer').hidden = true
   element('title').textContent = title
   element('status').textContent = message
   element('methods').hidden = true
+  element('result').hidden = !success
+  element('result').classList.toggle('success', success)
   element('close').hidden = !app
 }
 
@@ -39,14 +42,29 @@ async function request(method, answer) {
 async function submit(method, answer) {
   if (finished || sending) return
   sending = true
-  error.textContent = '正在提交…'
+  const title = element('title').textContent
+  const status = element('status').textContent
+  error.textContent = ''
+  element('title').textContent = '正在提交验证'
+  element('status').textContent = '正在确认验证结果，请稍候…'
+  element('methods').hidden = true
+  element('timer').hidden = true
+  element('result').classList.remove('success')
+  element('result').hidden = false
   try {
     await request(method, answer)
-    finish('验证通过', '请返回聊天，重新发送上一条消息。')
+    if (finished) return
+    finish('验证通过', '请返回聊天，重新发送上一条消息。', true)
     setTimeout(() => app.close(), 1200)
   } catch (reason) {
+    if (finished) return
+    element('title').textContent = title
+    element('status').textContent = status
+    element('methods').hidden = false
+    element('timer').hidden = false
+    element('result').hidden = true
     error.textContent = reason.message
-    if (method === 'turnstile' && !finished && turnstileWidget !== undefined && typeof window.turnstile?.reset === 'function') window.turnstile.reset(turnstileWidget)
+    if (method === 'turnstile' && turnstileWidget !== undefined && typeof window.turnstile?.reset === 'function') window.turnstile.reset(turnstileWidget)
   } finally {
     sending = false
   }
