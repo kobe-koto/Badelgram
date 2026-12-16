@@ -182,7 +182,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
 
 1. 在 `Bot.GroupId` 指向的管理群中新建一个独立话题，例如「验证审核」。保留普通用户的会话话题用于收发消息。
 2. 群主或管理员以个人身份在新话题中发送 `/topicid`。如果机器人回复「当前话题 ID 为 42」，就将 `Captcha.ReviewTopicId` 设为数字 `42`。如果返回 `0`，请切换到刚创建的独立话题。
-3. 保存并执行 `systemctl restart Topicgram`。之后触发的新验证会在该话题生成审核卡片，显示用户 ID 和原因。命中风险词时会显示该词，卡片不含完整私聊正文。
+3. 保存并执行 `systemctl restart Topicgram`。之后触发的新验证会在该话题生成审核卡片，显示昵称、`@username`、用户 ID 和原因，并在机器人可读取头像时展示头像。无头像或头像不可用时会使用文字卡片；未设置用户名也不影响审批。命中风险词时会显示该词，卡片不含完整私聊正文。
 4. 管理员可点击卡片上的「通过」，或在审核话题内发送 `/approve 用户ID`。用户验证超时后仍可人工通过。重新出题后原卡片失效，封禁中的用户不能通过审核。
 
 例如使用数学题并指定审核话题时，可以把下面的 `Captcha` 加入已有的顶层对象，保留 `Database` 和 `Bot`。使用 Mini App 时只需修改现有的 `ReviewTopicId`，避免重复定义 `Captcha`。

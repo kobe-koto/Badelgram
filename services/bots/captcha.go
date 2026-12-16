@@ -61,6 +61,9 @@ func (bot *Bot) issueChallenge(msg *botapi.Message, chat botapi.BaseChat, topic 
 	topic.WebPrompt = bot.captcha.MiniApp != nil
 	topic.ReviewId = 0
 	topic.ReviewThread = 0
+	topic.ReviewName = strings.Join(strings.Fields(msg.From.FirstName+" "+msg.From.LastName), " ")
+	topic.ReviewUsername = msg.From.UserName
+	topic.ReviewPhoto = false
 	if err := saveTopic(topic); err != nil {
 		bot.deletePrompt(topic)
 		bot.sendDatabaseError(botapi.BaseChat{ChatID: topic.UserId}, translator, err)

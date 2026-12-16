@@ -162,22 +162,45 @@ func (bot *Bot) sendReview(topic *model.Topic) {
 	}
 	chat := botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: bot.captcha.ReviewTopicId, ProtectContent: true}
 	chat.ReplyMarkup = reviewKeyboard(topic)
-	card, err := bot.Send(botapi.MessageConfig{BaseChat: chat, Text: bot.reviewText(topic, "待审核"), LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true}})
+	card, photo, err := bot.sendReviewCard(chat, topic)
 	if err != nil {
 		return
 	}
 	topic.ReviewId = card.MessageID
 	topic.ReviewThread = bot.captcha.ReviewTopicId
+	topic.ReviewPhoto = photo
 	if err := saveTopic(topic); err != nil {
 		clog.Errorf("Unable to save review card: %s", err)
 		bot.closeReview(*topic, "保存失败，请用 /approve")
 	}
 }
 
+func (bot *Bot) sendReviewCard(chat botapi.BaseChat, topic *model.Topic) (botapi.Message, bool, error) {
+	text := bot.reviewText(topic, "待审核")
+	photos, err := bot.GetUserProfilePhotos(botapi.UserProfilePhotosConfig{UserID: topic.UserId, Limit: 1})
+	if err == nil && len(photos.Photos) > 0 {
+		var photo botapi.PhotoSize
+		for _, candidate := range photos.Photos[0] {
+			if candidate.FileID != "" && (photo.FileID == "" || candidate.Width*candidate.Height > photo.Width*photo.Height) {
+				photo = candidate
+			}
+		}
+		if photo.FileID != "" {
+			card, err := bot.Send(botapi.PhotoConfig{BaseChat: chat, File: botapi.FileID(photo.FileID), Caption: text})
+			if err == nil {
+				return card, true, nil
+			}
+		}
+	}
+	card, err := bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true}})
+	return card, false, err
+}
+
 func reviewKeyboard(topic *model.Topic) botapi.InlineKeyboardMarkup {
 	data := fmt.Sprintf("approve:%d:%d", topic.UserId, topic.ChallangeId)
 	return botapi.NewInlineKeyboardMarkup(botapi.NewInlineKeyboardRow(
 		botapi.NewInlineKeyboardButtonData("✓ 通过 · Approve", data),
+		botapi.NewInlineKeyboardButtonURL("查看用户 · Profile", fmt.Sprintf("tg://user?id=%d", topic.UserId)),
 	))
 }
 
@@ -189,28 +212,40 @@ func (bot *Bot) reviewText(topic *model.Topic, status string) string {
 			reason += wordReason(bot.riskWords.entries[index])
 		}
 	}
-	return fmt.Sprintf("%s · %s\n用户 ID %d", status, reason, topic.UserId)
+	name := topic.ReviewName
+	if name == "" {
+		name = "未知"
+	}
+	username := "未设置或不可用"
+	if topic.ReviewUsername != "" {
+		username = "@" + topic.ReviewUsername
+	}
+	return fmt.Sprintf("%s · %s\n昵称：%s\n用户名：%s\n用户 ID %d", status, reason, name, username, topic.UserId)
 }
 
 func (bot *Bot) updateReview(topic *model.Topic, status string) {
-	if topic.ReviewId == 0 {
-		return
-	}
 	keyboard := reviewKeyboard(topic)
-	bot.Request(botapi.EditMessageTextConfig{
-		BaseEdit:           botapi.BaseEdit{ChatID: bot.GroupId, MessageID: topic.ReviewId, ReplyMarkup: &keyboard},
-		Text:               bot.reviewText(topic, status),
-		LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true},
-	})
+	bot.editReview(topic, status, keyboard)
 }
 
 func (bot *Bot) closeReview(topic model.Topic, status string) {
+	bot.editReview(&topic, status, botapi.InlineKeyboardMarkup{InlineKeyboard: [][]botapi.InlineKeyboardButton{}})
+}
+
+func (bot *Bot) editReview(topic *model.Topic, status string, keyboard botapi.InlineKeyboardMarkup) {
 	if topic.ReviewId == 0 {
 		return
 	}
+	edit := botapi.BaseEdit{ChatID: bot.GroupId, MessageID: topic.ReviewId, ReplyMarkup: &keyboard}
+	text := bot.reviewText(topic, status)
+	if topic.ReviewPhoto {
+		bot.Request(botapi.EditMessageCaptionConfig{BaseEdit: edit, Caption: text})
+		return
+	}
 	bot.Request(botapi.EditMessageTextConfig{
-		BaseEdit: botapi.BaseEdit{ChatID: bot.GroupId, MessageID: topic.ReviewId},
-		Text:     fmt.Sprintf("%s · 用户 ID %d", status, topic.UserId),
+		BaseEdit:           edit,
+		Text:               text,
+		LinkPreviewOptions: botapi.LinkPreviewOptions{IsDisabled: true},
 	})
 }
 

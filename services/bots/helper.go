@@ -87,6 +87,7 @@ func (bot *Bot) banTopic(topic *model.Topic) error {
 	topic.WebPrompt = false
 	topic.ReviewId = 0
 	topic.ReviewThread = 0
+	topic.ReviewPhoto = false
 	topic.ClearRisk()
 
 	if err := saveTopic(topic); err != nil {
