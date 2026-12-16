@@ -18,7 +18,7 @@
     --link: var(--tg-theme-link-color, #69c6ff);
   }
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--surface); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
 main { max-width: 470px; margin: auto; padding: 22px 16px calc(20px + env(safe-area-inset-bottom)); }
