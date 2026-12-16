@@ -44,12 +44,20 @@ func (bot *BotAPI) sendCaptchaCompleted(baseChat botapi.BaseChat, translator i18
 	return err
 }
 
-func (bot *BotAPI) sendBanned(baseChat botapi.BaseChat, translator i18n.Translator) error {
-	text, entities := translator.Banned()
+func (bot *BotAPI) sendBanned(baseChat botapi.BaseChat, language string, contentRisk bool) error {
+	text := "You have been banned because your chat content or account characteristics triggered risk control rules."
+	if contentRisk {
+		text = "You have been banned because your chat content triggered risk control rules."
+	}
+	if strings.HasPrefix(language, "zh") {
+		text = "由于聊天内容或账号特征触发风控规则，你已被封禁。"
+		if contentRisk {
+			text = "由于聊天内容触发风控规则，你已被封禁。"
+		}
+	}
 	_, err := bot.Send(botapi.MessageConfig{
 		BaseChat: baseChat,
 		Text:     text,
-		Entities: entities,
 	})
 	return err
 }

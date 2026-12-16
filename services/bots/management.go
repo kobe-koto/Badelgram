@@ -102,7 +102,7 @@ func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 
 func (bot *Bot) checkBan(msg *botapi.Message, text string, chat botapi.BaseChat, topic *model.Topic) bool {
 	if topic.IsBan {
-		bot.sendBanned(chat, i18n.GetOrDefault(msg.From.LanguageCode))
+		bot.sendBanned(chat, msg.From.LanguageCode, false)
 		return true
 	}
 	word := bot.banWords.match(text)
@@ -116,7 +116,7 @@ func (bot *Bot) checkBan(msg *botapi.Message, text string, chat botapi.BaseChat,
 		bot.sendDatabaseError(chat, translator, err)
 		return true
 	}
-	bot.sendBanned(chat, translator)
+	bot.sendBanned(chat, topic.LanguageCode, true)
 	if topic.TopicId != 0 {
 		bot.Request(botapi.CloseForumTopicConfig{BaseForum: botapi.BaseForum{
 			ChatConfig: botapi.ChatConfig{ChatID: bot.GroupId}, MessageThreadID: topic.TopicId,

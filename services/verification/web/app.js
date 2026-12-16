@@ -209,7 +209,8 @@ async function start() {
   countdown = setInterval(tick, 1000)
   tick()
   if (finished) return
-  element('status').textContent = '任选一种方式完成验证，即可继续对话。'
+  const source = options.contentRisk ? '聊天内容' : '账号特征'
+  element('status').textContent = `由于${source}触发风控规则，请任选一种方式完成验证后继续对话。`
   element('methods').hidden = false
   setupSudoku()
   if (options.siteKey) setupTurnstile(options.siteKey)

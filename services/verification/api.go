@@ -16,8 +16,13 @@ import (
 )
 
 type Store interface {
-	Pending(userID int64, challenge uint64) (int64, error)
+	Pending(userID int64, challenge uint64) (PendingChallenge, error)
 	Complete(userID int64, challenge uint64) (bool, error)
+}
+
+type PendingChallenge struct {
+	Sent        int64
+	ContentRisk bool
 }
 
 type API struct {
@@ -34,9 +39,10 @@ type submission struct {
 }
 
 type options struct {
-	Seconds    int64  `json:"seconds"`
-	Biometrics bool   `json:"biometrics"`
-	SiteKey    string `json:"siteKey,omitempty"`
+	Seconds     int64  `json:"seconds"`
+	ContentRisk bool   `json:"contentRisk"`
+	Biometrics  bool   `json:"biometrics"`
+	SiteKey     string `json:"siteKey,omitempty"`
 }
 
 func (api *API) userID(initData string) int64 {
@@ -94,12 +100,12 @@ func (api *API) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 		writer.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	sent, err := api.Store.Pending(userID, challenge)
+	pending, err := api.Store.Pending(userID, challenge)
 	if err != nil {
 		writer.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
-	if !api.Config.Active(sent) {
+	if !api.Config.Active(pending.Sent) {
 		writer.WriteHeader(http.StatusGone)
 		return
 	}
@@ -109,8 +115,9 @@ func (api *API) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	switch input.Method {
 	case "options":
 		info := options{
-			Seconds:    sent + int64(api.Config.Timeout) - time.Now().Unix(),
-			Biometrics: app.TrustBiometrics,
+			Seconds:     pending.Sent + int64(api.Config.Timeout) - time.Now().Unix(),
+			ContentRisk: pending.ContentRisk,
+			Biometrics:  app.TrustBiometrics,
 		}
 		if app.Turnstile != nil {
 			info.SiteKey = app.Turnstile.SiteKey

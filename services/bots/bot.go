@@ -186,7 +186,7 @@ func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
 		bot.Request(botapi.DeleteMessageConfig{
 			BaseChatMessage: currentMessage,
 		})
-		bot.sendBanned(currentChat, translator)
+		bot.sendBanned(currentChat, callback.From.LanguageCode, false)
 		return
 	}
 
@@ -199,7 +199,7 @@ func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
 		}
 		bot.Request(botapi.DeleteMessageConfig{BaseChatMessage: currentMessage})
 		bot.updateReview(&topic, "验证未通过，仍可审批")
-		bot.sendRetry(currentChat, topic.LanguageCode, true)
+		bot.sendRetry(currentChat, topic.LanguageCode, true, topic.RiskTerm != "")
 		return
 	}
 	if err := bot.completeVerification(&topic); err != nil {
@@ -286,7 +286,7 @@ func (bot *Bot) handleUserNewMessage(msg *botapi.Message) {
 	}
 	if topic.Verification == model.VerificationNotCompleted {
 		if topic.PromptId != 0 && topic.WebPrompt == (bot.captcha.MiniApp != nil) && bot.captcha.Active(topic.ChallangeSent) {
-			bot.sendRetry(currentChat, msg.From.LanguageCode, false)
+			bot.sendRetry(currentChat, msg.From.LanguageCode, false, topic.RiskTerm != "")
 		} else {
 			bot.issueChallenge(msg, currentChat, &topic)
 		}
@@ -690,12 +690,11 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 			return
 		}
 
-		userTranslator := i18n.GetOrDefault(topic.LanguageCode)
 		userChat := botapi.BaseChat{
 			ChatID: topic.UserId,
 		}
 
-		bot.sendBanned(userChat, userTranslator)
+		bot.sendBanned(userChat, topic.LanguageCode, false)
 		bot.sendBanUser(currentTopic, translator, topic.UserId)
 		return
 
@@ -959,7 +958,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 
 			DB().Model(model.Msg{}).Where("topic_id", topic.Id).Delete(nil)
 
-			bot.sendBanned(userChat, userTranslator)
+			bot.sendBanned(userChat, topic.LanguageCode, false)
 			bot.sendBanUser(currentChat, translator, topic.UserId)
 			return
 

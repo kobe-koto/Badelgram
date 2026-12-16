@@ -13,6 +13,7 @@ import (
 
 	botapi "github.com/OvyFlash/telegram-bot-api"
 	"gitlab.com/CoiaPrant/clog"
+	formatter "gitlab.com/CoiaPrant/telegram-bot-formatter"
 )
 
 const CAPTCHA_OLDER_USER_ID = 1000000000
@@ -49,7 +50,7 @@ func (bot *Bot) issueChallenge(msg *botapi.Message, chat botapi.BaseChat, topic 
 	var random [8]byte
 	rand.Read(random[:])
 	topic.ChallangeId = binary.LittleEndian.Uint64(random[:])>>1 | 1
-	prompt, err := bot.sendChallenge(msg, chat, topic.ChallangeId)
+	prompt, err := bot.sendChallenge(msg, chat, topic.ChallangeId, topic.RiskTerm != "")
 	if err != nil {
 		return
 	}
@@ -74,7 +75,20 @@ func (bot *Bot) issueChallenge(msg *botapi.Message, chat botapi.BaseChat, topic 
 	bot.sendReview(topic)
 }
 
-func (bot *Bot) sendChallenge(msg *botapi.Message, chat botapi.BaseChat, challenge uint64) (botapi.Message, error) {
+func verificationNotice(language string, contentRisk bool) string {
+	if strings.HasPrefix(language, "zh") {
+		if contentRisk {
+			return "由于聊天内容触发风控规则，需要完成验证后才能继续对话。"
+		}
+		return "由于账号特征触发风控规则，需要完成验证后才能继续对话。"
+	}
+	if contentRisk {
+		return "Your chat content triggered risk control rules. Please complete verification to continue the conversation."
+	}
+	return "Your account characteristics triggered risk control rules. Please complete verification to continue the conversation."
+}
+
+func (bot *Bot) sendChallenge(msg *botapi.Message, chat botapi.BaseChat, challenge uint64, contentRisk bool) (botapi.Message, error) {
 	if app := bot.captcha.MiniApp; app != nil {
 		button := "Open verification"
 		text := fmt.Sprintf("Verify within %d seconds using any available method. Send /retry after expiry.", bot.captcha.Timeout)
@@ -85,12 +99,16 @@ func (bot *Bot) sendChallenge(msg *botapi.Message, chat botapi.BaseChat, challen
 		chat.ReplyMarkup = map[string]any{"inline_keyboard": [][]map[string]any{{{
 			"text": button, "web_app": map[string]string{"url": fmt.Sprintf("%s/verify/?challenge=%d", app.PublicURL, challenge)},
 		}}}}
-		return bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text})
+		return bot.Send(botapi.MessageConfig{BaseChat: chat, Text: verificationNotice(msg.From.LanguageCode, contentRisk) + "\n\n" + text})
 	}
 	translator := i18n.GetOrDefault(msg.From.LanguageCode)
 	problem, keyboard := captcha.NewMath(bot.Token, challenge)
 	chat.ReplyMarkup = keyboard
-	text, entities := translator.Captcha(translator.CaptchaMath(bot.captcha.Duration(), problem))
+	builder := formatter.NewBuilder()
+	builder.Textln(verificationNotice(msg.From.LanguageCode, contentRisk))
+	builder.EOL()
+	builder.AppendBuilder(translator.CaptchaMath(bot.captcha.Duration(), problem))
+	text, entities := builder.Build()
 	return bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, Entities: entities})
 }
 
@@ -120,7 +138,7 @@ func (bot *Bot) completeVerification(topic *model.Topic) error {
 	return nil
 }
 
-func (bot *Bot) sendRetry(chat botapi.BaseChat, language string, failed bool) {
+func (bot *Bot) sendRetry(chat botapi.BaseChat, language string, failed bool, contentRisk bool) {
 	text := "Please finish verification first. Send /retry once the challenge expires."
 	if failed {
 		text = "Verification failed or expired. Send /retry or resend your message to try again."
@@ -131,7 +149,7 @@ func (bot *Bot) sendRetry(chat botapi.BaseChat, language string, failed bool) {
 			text = "验证失败或已超时，发送 /retry 或重发消息即可重新验证。"
 		}
 	}
-	bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text})
+	bot.Send(botapi.MessageConfig{BaseChat: chat, Text: verificationNotice(language, contentRisk) + "\n\n" + text})
 }
 
 func ExpireChallenges() {
@@ -165,5 +183,5 @@ func (bot *Bot) expireChallenge(topic model.Topic) {
 	}
 	bot.deletePrompt(&topic)
 	bot.updateReview(&topic, "已超时，仍可审批")
-	bot.sendRetry(botapi.BaseChat{ChatID: topic.UserId}, topic.LanguageCode, true)
+	bot.sendRetry(botapi.BaseChat{ChatID: topic.UserId}, topic.LanguageCode, true, topic.RiskTerm != "")
 }
