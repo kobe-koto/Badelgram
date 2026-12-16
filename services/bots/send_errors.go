@@ -67,16 +67,6 @@ func (bot *BotAPI) sendTopicRequired(baseChat botapi.BaseChat, translator i18n.T
 	return err
 }
 
-func (bot *BotAPI) sendNoForwardGroup(baseChat botapi.BaseChat, translator i18n.Translator) error {
-	text, entities := translator.Error_NoForwardGroup()
-	_, err := bot.Send(botapi.MessageConfig{
-		BaseChat: baseChat,
-		Text:     text,
-		Entities: entities,
-	})
-	return err
-}
-
 func (bot *BotAPI) sendFailedToCreateTopic(baseChat botapi.BaseChat, translator i18n.Translator, forUser bool) error {
 	text, entities := translator.Error_FailedToCreateTopic(forUser)
 	_, err := bot.Send(botapi.MessageConfig{

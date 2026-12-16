@@ -18,12 +18,8 @@ func (bot *BotAPI) sendSuccess(baseChat botapi.BaseChat, translator i18n.Transla
 	return err
 }
 
-func (bot *Bot) getWelcome(translator i18n.Translator, user_id int64) (string, []botapi.MessageEntity) {
-	return translator.Welcome(false, "")
-}
-
-func (bot *Bot) sendWelcome(baseChat botapi.BaseChat, translator i18n.Translator, user_id int64) error {
-	text, entities := bot.getWelcome(translator, user_id)
+func (bot *BotAPI) sendWelcome(baseChat botapi.BaseChat, translator i18n.Translator) error {
+	text, entities := translator.Welcome()
 	_, err := bot.Send(botapi.MessageConfig{
 		BaseChat: baseChat,
 		Text:     text,

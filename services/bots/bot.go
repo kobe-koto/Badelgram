@@ -94,10 +94,6 @@ func (bot *Bot) handleMyChatMember(chatMember *botapi.ChatMemberUpdated) {
 		return
 	}
 
-	if bot.GroupId == 0 {
-		return
-	}
-
 	bot.bot.RLock()
 	defer bot.bot.RUnlock()
 
@@ -144,10 +140,6 @@ func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
 
 	msg := callback.Message
 	if msg == nil {
-		return
-	}
-
-	if bot.GroupId == 0 {
 		return
 	}
 
@@ -242,14 +234,6 @@ func (bot *Bot) handleUserNewMessage(msg *botapi.Message) {
 
 	command, _, _ := strings.Cut(msg.Text, " ")
 	welcome := command == "/start" || command == "/help"
-	if bot.GroupId == 0 {
-		if welcome {
-			bot.sendWelcome(currentChat, translator, msg.From.ID)
-		} else {
-			bot.sendNoForwardGroup(currentChat, translator)
-		}
-		return
-	}
 
 	bot.bot.RLock()
 	defer bot.bot.RUnlock()
@@ -281,7 +265,7 @@ func (bot *Bot) handleUserNewMessage(msg *botapi.Message) {
 		return
 	}
 	if welcome {
-		bot.sendWelcome(currentChat, translator, msg.From.ID)
+		bot.sendWelcome(currentChat, translator)
 		return
 	}
 	if topic.Verification == model.VerificationNotCompleted {
@@ -293,7 +277,7 @@ func (bot *Bot) handleUserNewMessage(msg *botapi.Message) {
 		return
 	}
 	if msg.Text == "/retry" {
-		bot.sendWelcome(currentChat, translator, msg.From.ID)
+		bot.sendWelcome(currentChat, translator)
 		return
 	}
 	if bot.checkRisk(msg, text, currentChat, &topic) {
@@ -524,11 +508,6 @@ func (bot *Bot) handleUserEditMessage(msg *botapi.Message) {
 		return
 	case isAllowedEditMessage(msg):
 	default:
-		return
-	}
-
-	if bot.GroupId == 0 {
-		bot.sendNoForwardGroup(currentChat, translator)
 		return
 	}
 
