@@ -91,7 +91,7 @@ function setupTurnstile(sitekey) {
     if (!toggle(button, panel) || loading || turnstileWidget !== undefined) return
     const render = () => {
       loading = false
-      if (finished) return
+      if (finished || turnstileWidget !== undefined) return
       if (typeof window.turnstile?.render !== 'function') {
         panel.textContent = '浏览器检查初始化失败，请收起后重试或选择其他方式。'
         return
@@ -112,11 +112,8 @@ function setupTurnstile(sitekey) {
     const script = document.createElement('script')
     loading = true
     panel.textContent = '正在加载…'
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-    script.onload = () => {
-      if (typeof window.turnstile?.ready === 'function') window.turnstile.ready(render)
-      else render()
-    }
+    window.onTopicgramTurnstileLoad = render
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTopicgramTurnstileLoad'
     script.onerror = () => {
       loading = false
       panel.textContent = '无法连接 Cloudflare，请收起后重试或选择其他方式。'
