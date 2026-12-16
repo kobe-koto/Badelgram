@@ -7,36 +7,47 @@ let sending = false
 let countdown
 let selected
 let turnstileWidget
-let titleCurrent = element('title-current')
-let titleNext = element('title-next')
-let titleTransition
-let titlePending
-
-function currentTitle() {
-  return titleCurrent.textContent
+let heading = {
+  title: element('title').firstElementChild.textContent,
+  status: element('status').firstElementChild.textContent
 }
+let headingTransition
+let headingPending
 
-function setTitle(value) {
-  if (currentTitle() === value && !titleTransition) return
-  if (titleTransition) {
-    titlePending = value
-    element('title').setAttribute('aria-label', value)
+function setHeading(title, status) {
+  heading = {title, status}
+  for (const [id, value] of Object.entries(heading)) element(id).setAttribute('aria-label', value)
+  if (headingTransition) {
+    headingPending = heading
     return
   }
-  element('title').setAttribute('aria-label', value)
-  titleNext.textContent = value
-  titleCurrent.classList.add('title-exit')
-  titleNext.classList.add('title-enter')
-  titleTransition = setTimeout(() => {
-    titleCurrent.textContent = titleNext.textContent
-    titleCurrent.classList.remove('title-exit')
-    titleNext.textContent = ''
-    titleNext.classList.remove('title-enter')
-    titleTransition = undefined
-    if (titlePending !== undefined) {
-      const pending = titlePending
-      titlePending = undefined
-      setTitle(pending)
+  const layers = Object.entries(heading).map(([id, value]) => ({
+    current: element(id).firstElementChild,
+    next: element(id).lastElementChild,
+    value
+  })).filter(({current, value}) => current.textContent !== value)
+  if (!layers.length) return
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const {current, value} of layers) current.textContent = value
+    return
+  }
+  for (const {current, next, value} of layers) {
+    next.textContent = value
+    current.classList.add('text-exit')
+    next.classList.add('text-enter')
+  }
+  headingTransition = setTimeout(() => {
+    for (const {current, next} of layers) {
+      current.textContent = next.textContent
+      current.classList.remove('text-exit')
+      next.textContent = ''
+      next.classList.remove('text-enter')
+    }
+    headingTransition = undefined
+    if (headingPending) {
+      const pending = headingPending
+      headingPending = undefined
+      setHeading(pending.title, pending.status)
     }
   }, 220)
 }
@@ -46,8 +57,7 @@ function finish(title, message, success = false) {
   clearInterval(countdown)
   element('timer').textContent = ''
   element('timer').hidden = true
-  setTitle(title)
-  element('status').textContent = message
+  setHeading(title, message)
   element('methods').hidden = true
   const result = element('result')
   result.hidden = !success
@@ -87,11 +97,9 @@ async function request(method, answer) {
 async function submit(method, answer) {
   if (finished || sending) return
   sending = true
-  const title = currentTitle()
-  const status = element('status').textContent
+  const previousHeading = heading
   error.textContent = ''
-  setTitle('正在提交验证')
-  element('status').textContent = '正在确认验证结果，请稍候…'
+  setHeading('正在提交验证', '正在确认验证结果，请稍候…')
   element('methods').hidden = true
   element('timer').hidden = true
   const result = element('result')
@@ -104,8 +112,7 @@ async function submit(method, answer) {
     setTimeout(() => app.close(), 1200)
   } catch (reason) {
     if (finished) return
-    setTitle(title)
-    element('status').textContent = status
+    setHeading(previousHeading.title, previousHeading.status)
     element('methods').hidden = false
     element('timer').hidden = false
     result.hidden = true
@@ -274,7 +281,7 @@ async function start() {
   tick()
   if (finished) return
   const source = options.contentRisk ? '聊天内容' : '账号特征'
-  element('status').textContent = `由于${source}触发风控规则，请任选一种方式完成验证后继续对话。`
+  setHeading(heading.title, `由于${source}触发风控规则，请任选一种方式完成验证后继续对话。`)
   element('methods').hidden = false
   setupSudoku()
   if (options.siteKey) setupTurnstile(options.siteKey)
