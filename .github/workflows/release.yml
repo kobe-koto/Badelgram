@@ -61,44 +61,55 @@ jobs:
         run: go vet ./...
 
   build:
-    name: Build Linux ${{ matrix.arch }}
+    name: Build with GoReleaser
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [amd64, arm64]
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           check-latest: true
-      - name: Build and package
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: v2.20.6
+          install-only: true
+      - name: Check GoReleaser configuration
+        run: goreleaser check
+      - name: Build release artifacts
         env:
-          GOOS: linux
-          GOARCH: ${{ matrix.arch }}
+          GORELEASER_CURRENT_TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          args=(release --clean --skip=publish)
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            args+=(--snapshot)
+          fi
+          goreleaser "${args[@]}"
+      - name: Verify packages
+        env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           staging="$(mktemp -d)"
           trap 'rm -rf "$staging"' EXIT
-          go build -trimpath -ldflags="-s -w -X main.version=$VERSION" \
-            -o "$staging/Topicgram" ./cmd/Topicgram
-          if [[ "$GOARCH" == amd64 ]]; then
-            actual_version="$("$staging/Topicgram" --version 2>&1)"
-            [[ "$actual_version" == "$VERSION" ]]
-          fi
-          cp -R README.md LICENSE docs examples systemd "$staging/"
-          mkdir -p artifacts
-          tar -czf "artifacts/Topicgram_${VERSION}_${GOOS}_${GOARCH}.tar.gz" -C "$staging" .
+          for arch in amd64 arm64; do
+            test -s "dist/Topicgram_${VERSION}_linux_${arch}.tar.gz"
+          done
+          tar -xzf "dist/Topicgram_${VERSION}_linux_amd64.tar.gz" -C "$staging"
+          actual_version="$("$staging/Topicgram" --version 2>&1)"
+          [[ "$actual_version" == "$VERSION" ]]
+          cd dist
+          sha256sum -c checksums.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Topicgram-linux-${{ matrix.arch }}
-          path: artifacts/*.tar.gz
+          name: Topicgram-release
+          path: |
+            dist/*.tar.gz
+            dist/checksums.txt
           if-no-files-found: error
           retention-days: 7
 
@@ -116,12 +127,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: Topicgram-linux-*
+          name: Topicgram-release
           path: artifacts
-          merge-multiple: true
-      - name: Generate checksums
+      - name: Verify checksums
         working-directory: artifacts
-        run: sha256sum ./*.tar.gz > checksums.txt
+        run: sha256sum -c checksums.txt
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

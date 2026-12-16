@@ -1,6 +1,6 @@
 # GitHub CI 与发布
 
-工作流位于 [`.github/workflows/release.yml`](../.github/workflows/release.yml)。使用 GitHub 自动提供的 `GITHUB_TOKEN` 发布，无需配置额外 Secret。
+工作流位于 [`.github/workflows/release.yml`](../.github/workflows/release.yml)。GoReleaser 统一负责构建、打包及生成校验值，配置位于 [`.goreleaser.yml`](../.goreleaser.yml)；GitHub Actions 负责检查、版本选择及发布。使用 GitHub 自动提供的 `GITHUB_TOKEN` 发布，无需配置额外 Secret。
 
 | 触发方式 | 检查与构建 | GitHub Release |
 | --- | --- | --- |
@@ -19,7 +19,9 @@
 - `Topicgram_<版本>_linux_arm64.tar.gz`
 - `checksums.txt`：两个压缩包的 SHA-256 校验值。
 
-压缩包包含 `Topicgram`、`README.md`、`LICENSE`、`docs/`、`examples/` 和 `systemd/`，与安装及更新脚本兼容。程序的 `--version` 输出对应版本号。构建使用 `go.mod` 指定的 Go 版本、禁用 CGO，并递归检出仓库的 `i18n` 子模块。依赖使用只读模式，不自动修改 `go.mod` 或 `go.sum`。
+压缩包包含 `Topicgram`、`README.md`、`LICENSE`、`docs/`、`examples/` 和 `systemd/`，与安装及更新脚本兼容。程序的 `--version` 输出对应版本号。构建使用 `go.mod` 指定的 Go 版本和固定的 GoReleaser `v2.20.6`、禁用 CGO，并递归检出仓库的 `i18n` 子模块。依赖使用只读模式，不自动修改 `go.mod` 或 `go.sum`。
+
+CI 在构建后及发布前检查 GoReleaser 生成的 SHA-256 校验值，并实际运行 amd64 包中的 `Topicgram --version`，确认嵌入版本与发布版本一致。
 
 先创建草稿并上传完整产物，再公开发布。失败后可在 Actions 中重新运行；已有草稿会继续上传，已公开的发布保持原产物。如果需要修复已发布版本，请使用新提交或新版本标签。
 
@@ -34,4 +36,17 @@ git push origin v1.2.3
 
 标签必须采用 `v主版本.次版本.修订版本` 格式，可追加 `-rc.1` 等预发布后缀。正式版本会成为 Latest，安装和更新脚本默认下载该版本。预发布不影响默认安装；指定版本可使用 `--version 0.0.0-dev.<完整 SHA>` 或 `--version 1.2.3-rc.1`。
 
-工作流仅在发布 job 中申请 `contents: write`，PR 和检查、构建 job 使用只读权限。仓库或组织策略需要允许 Actions 创建 Release。原有 `.gitlab-ci.yml` 和 `.goreleaser.yml` 保留，GitHub 工作流独立构建与发布。
+## 本地构建
+
+安装与 CI 相同版本的 GoReleaser，在仓库目录运行：
+
+```bash
+goreleaser check
+goreleaser release --clean --snapshot
+```
+
+产物位于 `dist/`，版本号为 `0.0.0-dev.<完整 SHA>`。snapshot 模式只构建，不发布。标签构建在对应标签上运行 `goreleaser release --clean --skip=publish`；CI 会显式指定 `GORELEASER_CURRENT_TAG`，避免同一提交上的开发标签影响版本选择。
+
+`.goreleaser.yml` 不再指定上游 GitLab 仓库，发布仓库由当前 GitHub workflow 确定。直接使用 GoReleaser 发布时默认根据 Git remote 选择仓库，并创建草稿；正式公开发布由 GitHub Actions 完成。旧 `.gitlab-ci.yml` 已移除。
+
+工作流仅在发布 job 中申请 `contents: write`，PR 和检查、构建 job 使用只读权限。仓库或组织策略需要允许 Actions 创建 Release。
