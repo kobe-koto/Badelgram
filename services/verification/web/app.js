@@ -7,6 +7,7 @@ let sending = false
 let countdown
 let level
 let selected
+let turnstileWidget
 
 function finish(title, message) {
   finished = true
@@ -46,7 +47,7 @@ async function submit(method, answer) {
     setTimeout(() => app.close(), 1200)
   } catch (reason) {
     error.textContent = reason.message
-    if (method === 'turnstile' && !finished) window.turnstile.reset()
+    if (method === 'turnstile' && !finished && turnstileWidget !== undefined && typeof window.turnstile?.reset === 'function') window.turnstile.reset(turnstileWidget)
   } finally {
     sending = false
   }
@@ -85,24 +86,42 @@ function toggle(button, panel) {
 function setupTurnstile(sitekey) {
   const button = element('cloud')
   const panel = element('widget')
-  element('turnstile').hidden = false
+  let loading = false
+  element('cloud-method').hidden = false
   button.onclick = () => {
-    if (!toggle(button, panel) || panel.childElementCount) return
+    if (!toggle(button, panel) || loading || turnstileWidget !== undefined) return
     const render = () => {
+      loading = false
+      if (finished) return
+      if (typeof window.turnstile?.render !== 'function') {
+        panel.textContent = '浏览器检查初始化失败，请收起后重试或选择其他方式。'
+        return
+      }
       panel.textContent = ''
-      window.turnstile.render(panel, {
-        sitekey, action: 'topicgram', cData: challenge,
-        size: panel.clientWidth < 310 ? 'compact' : 'normal',
-        callback: token => submit('turnstile', token),
-        'error-callback': () => { error.textContent = '浏览器检查暂不可用，请选择其他方式。' }
-      })
+      try {
+        turnstileWidget = window.turnstile.render(panel, {
+          sitekey, action: 'topicgram', cData: challenge,
+          size: panel.clientWidth < 310 ? 'compact' : 'normal',
+          callback: token => submit('turnstile', token),
+          'error-callback': () => { error.textContent = '浏览器检查暂不可用，请选择其他方式。' }
+        })
+      } catch {
+        panel.textContent = '浏览器检查初始化失败，请收起后重试或选择其他方式。'
+      }
     }
-    if (window.turnstile) return render()
+    if (typeof window.turnstile?.render === 'function') return render()
     const script = document.createElement('script')
+    loading = true
     panel.textContent = '正在加载…'
     script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-    script.onload = render
-    script.onerror = () => { panel.textContent = '无法连接 Cloudflare，请使用其他方式。' }
+    script.onload = () => {
+      if (typeof window.turnstile?.ready === 'function') window.turnstile.ready(render)
+      else render()
+    }
+    script.onerror = () => {
+      loading = false
+      panel.textContent = '无法连接 Cloudflare，请收起后重试或选择其他方式。'
+    }
     panel.append(script)
   }
 }
