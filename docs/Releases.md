@@ -35,7 +35,7 @@ CI 在构建后及发布前检查 GoReleaser 生成的 SHA-256 校验值，并�
 
 将需要发布的提交推送到 GitHub，然后创建并推送版本标签：
 
-```bash
+```shell
 git tag v1.2.3
 git push origin v1.2.3
 ```
@@ -48,19 +48,19 @@ git push origin v1.2.3
 
 在 Actions → CI and releases → Run workflow 中选择需要构建的分支。不填写 `tag` 时，为所选引用的提交创建开发预发布；例如：
 
-```bash
+```shell
 gh workflow run release.yml --ref master
 ```
 
 补发已有标签时，在 Actions → CI and releases → Run workflow 中选择包含最新工作流的 `master` 分支，并将 `tag` 填为 `v2.0.0`。也可使用 GitHub CLI：
 
-```bash
+```shell
 gh workflow run release.yml --ref master -f tag=v2.0.0
 ```
 
 发布 RC 等预发布标签时，同样填写 `tag`：
 
-```bash
+```shell
 gh workflow run release.yml --ref master -f tag=v2.0.2-rc.1
 ```
 
@@ -70,9 +70,9 @@ gh workflow run release.yml --ref master -f tag=v2.0.2-rc.1
 
 安装与 CI 相同版本的 GoReleaser，在仓库目录运行：
 
-```bash
+```shell
 goreleaser check
-GORELEASER_CURRENT_TAG=v2.0.0 goreleaser release --clean --snapshot
+env GORELEASER_CURRENT_TAG=v2.0.0 goreleaser release --clean --snapshot
 ```
 
 产物位于 `dist/`，上述示例版本号为 `2.0.0-dev.<完整 SHA>`。请将 `GORELEASER_CURRENT_TAG` 改为实际使用的基准标签；不指定时由 GoReleaser 自动选择 Git 标签。snapshot 模板会提取版本号的主、次、修订部分，再追加一次 `-dev.<完整 SHA>`。snapshot 模式只构建，不发布。标签构建在对应标签上运行 `goreleaser release --clean --skip=publish`；CI 会显式指定 `GORELEASER_CURRENT_TAG`，避免同一提交上的开发标签影响版本选择。
