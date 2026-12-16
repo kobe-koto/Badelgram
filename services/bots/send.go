@@ -3,6 +3,7 @@ package bots
 import (
 	"Topicgram/i18n"
 	"slices"
+	"strings"
 
 	botapi "github.com/OvyFlash/telegram-bot-api"
 )
@@ -49,6 +50,18 @@ func (bot *BotAPI) sendBanned(baseChat botapi.BaseChat, translator i18n.Translat
 		BaseChat: baseChat,
 		Text:     text,
 		Entities: entities,
+	})
+	return err
+}
+
+func (bot *BotAPI) sendUnbanned(baseChat botapi.BaseChat, language string) error {
+	text := "The administrator has unbanned you. You can send messages again."
+	if strings.HasPrefix(language, "zh") {
+		text = "管理员已解除你的封禁，你可以重新发送消息了。"
+	}
+	_, err := bot.Send(botapi.MessageConfig{
+		BaseChat: baseChat,
+		Text:     text,
 	})
 	return err
 }

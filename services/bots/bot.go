@@ -743,6 +743,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 			return
 		}
 
+		bot.sendUnbanned(botapi.BaseChat{ChatID: topic.UserId}, topic.LanguageCode)
 		bot.sendUnbanUser(currentTopic, translator, topic.UserId)
 		return
 	case isAllowedMessage(msg):
@@ -850,6 +851,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 				return
 			}
 
+			bot.sendUnbanned(botapi.BaseChat{ChatID: user_id}, topic.LanguageCode)
 			bot.sendUnbanUser(currentChat, translator, user_id)
 			return
 
@@ -977,6 +979,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 				return
 			}
 
+			bot.sendUnbanned(userChat, topic.LanguageCode)
 			bot.sendUnbanUser(currentChat, translator, topic.UserId)
 			return
 
