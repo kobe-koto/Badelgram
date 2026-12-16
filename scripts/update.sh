@@ -36,7 +36,8 @@ print_white() {
 }
 
 clear
-PROGRAM="Topicgram"
+PROGRAM="Badelgram"
+LEGACY_PROGRAM="Topicgram"
 
 PROJECT_REPO="kobe-koto/Badelgram"
 PROJECT_URL="https://github.com/$PROJECT_REPO"
@@ -112,7 +113,9 @@ print_cyan "$PROGRAM update script"
     if [ -n "$service" ]; then
         if [ "$service" == "all" ]; then
             for DIR in $(ls /opt); do
-                [ -f "/opt/$DIR/$PROGRAM" ] && DIRS=("${DIRS[@]}" "$DIR")
+                if [ -f "/opt/$DIR/$PROGRAM" ] || [ -f "/opt/$DIR/$LEGACY_PROGRAM" ]; then
+                    DIRS=("${DIRS[@]}" "$DIR")
+                fi
             done
 
             case ${#DIRS[@]} in
@@ -141,7 +144,7 @@ print_cyan "$PROGRAM update script"
                 exit 1
             fi
 
-            if [ ! -f "/opt/$service/$PROGRAM" ]; then
+            if [ ! -f "/opt/$service/$PROGRAM" ] && [ ! -f "/opt/$service/$LEGACY_PROGRAM" ]; then
                 print_red "'/opt/$service' not include program!"
                 exit 1
             fi
@@ -157,7 +160,9 @@ print_cyan "$PROGRAM update script"
         fi
 
         for DIR in $(ls /opt); do
-            [ -f "/opt/$DIR/$PROGRAM" ] && DIRS=("${DIRS[@]}" "$DIR")
+            if [ -f "/opt/$DIR/$PROGRAM" ] || [ -f "/opt/$DIR/$LEGACY_PROGRAM" ]; then
+                DIRS=("${DIRS[@]}" "$DIR")
+            fi
         done
 
         case ${#DIRS[@]} in
@@ -177,7 +182,7 @@ print_cyan "$PROGRAM update script"
                 print_white " - $DIR"
             done
 
-            while [ -z "$service" ] || [ ! -f "/opt/$service/$PROGRAM" ]; do
+            while [ -z "$service" ] || { [ ! -f "/opt/$service/$PROGRAM" ] && [ ! -f "/opt/$service/$LEGACY_PROGRAM" ]; }; do
                 [ -n "$service" ] && print_red " Wrong input!"
 
                 read -ep " Please type directions you want to update (you can type 'all' for all of listed directions): " service
@@ -256,8 +261,16 @@ print_cyan "$PROGRAM update script"
         fi
 
         for SERVICE in ${SERVICES[@]}; do
-            rm -f /opt/$SERVICE/$PROGRAM
-            cp -f $TMP_DIR/$PROGRAM /opt/$SERVICE/$PROGRAM
+            if ! install -m 755 "$TMP_DIR/$PROGRAM" "/opt/$SERVICE/$PROGRAM"; then
+                print_red "Unable to update /opt/$SERVICE/$PROGRAM"
+                exit 1
+            fi
+            if [ -f "/opt/$SERVICE/$LEGACY_PROGRAM" ]; then
+                if ! install -m 755 "$TMP_DIR/$PROGRAM" "/opt/$SERVICE/$LEGACY_PROGRAM"; then
+                    print_red "Unable to update legacy executable /opt/$SERVICE/$LEGACY_PROGRAM"
+                    exit 1
+                fi
+            fi
         done
 
         rm -f /tmp/$PROGRAM.tar.gz

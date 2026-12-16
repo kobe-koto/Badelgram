@@ -36,7 +36,7 @@ print_white() {
 }
 
 clear
-PROGRAM="Topicgram"
+PROGRAM="Badelgram"
 
 PROJECT_REPO="kobe-koto/Badelgram"
 PROJECT_URL="https://github.com/$PROJECT_REPO"

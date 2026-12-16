@@ -1,9 +1,9 @@
 package bots
 
 import (
-	. "Topicgram/database"
-	"Topicgram/i18n"
-	"Topicgram/model"
+	. "Badelgram/database"
+	"Badelgram/i18n"
+	"Badelgram/model"
 	"crypto/sha256"
 	"fmt"
 	"strconv"

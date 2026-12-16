@@ -21,13 +21,15 @@
 
 每次发布包含以下文件，其中版本号不含标签开头的 `v`：
 
-- `Topicgram_<版本>_linux_amd64.tar.gz`
-- `Topicgram_<版本>_linux_arm64.tar.gz`
+- `Badelgram_<版本>_linux_amd64.tar.gz`
+- `Badelgram_<版本>_linux_arm64.tar.gz`
 - `checksums.txt`：两个压缩包的 SHA-256 校验值。
 
-压缩包包含 `Topicgram`、`README.md`、`LICENSE`、`docs/`、`examples/` 和 `systemd/`，与安装及更新脚本兼容。程序的 `--version` 输出对应版本号。构建使用 `go.mod` 指定的 Go 版本和固定的 GoReleaser `v2.20.6`、禁用 CGO，并递归检出仓库的 `i18n` 子模块。依赖使用只读模式，不自动修改 `go.mod` 或 `go.sum`。
+压缩包包含 `Badelgram`、`README.md`、`LICENSE`、`docs/`、`examples/` 和 `systemd/`，与安装及更新脚本兼容。程序的 `--version` 输出对应版本号。构建使用 `go.mod` 指定的 Go 版本和固定的 GoReleaser `v2.20.6`、禁用 CGO，并递归检出仓库的 `i18n` 子模块。依赖使用只读模式，不自动修改 `go.mod` 或 `go.sum`。
 
-CI 在构建后及发布前检查 GoReleaser 生成的 SHA-256 校验值，并实际运行 amd64 包中的 `Topicgram --version`，确认嵌入版本与发布版本一致。
+CI 在构建后及发布前检查 GoReleaser 生成的 SHA-256 校验值，并实际运行 amd64 包中的 `Badelgram --version`，确认嵌入版本与发布版本一致。
+
+首次品牌更名发布后，安装及更新脚本需要选择包含 `Badelgram_<版本>_linux_<架构>.tar.gz` 的版本；旧发布包中的 `Topicgram` 产物不会自动重命名。旧实例升级方式参见 [systemd 文档](Systemd.md#从旧品牌升级)。
 
 先创建草稿并上传完整产物，再公开发布。失败后可在 Actions 中重新运行；已有草稿会继续上传，已公开的发布保持原产物。如果需要修复已发布版本，请使用新提交或新版本标签。
 

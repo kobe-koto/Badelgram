@@ -1,6 +1,6 @@
-# Topicgram 的 config.json 配置指南
+# Badelgram 的 config.json 配置指南
 
-本文适用于使用 `getUpdates` 接收消息、支持 Mini App 验证的自建版 Topicgram。默认服务名为 `Topicgram`，程序和原始配置位于 `/opt/Topicgram`。新版 systemd unit 以动态用户运行，工作目录为 `/var/lib/Topicgram`，启动时通过 systemd 凭据读取 `/opt/Topicgram/config.json` 的只读副本。修改配置后需要重启服务；旧实例更换 unit 前请先按 [systemd 迁移说明](Systemd.md#现有实例迁移)迁移数据，避免启动空数据库。
+本文适用于使用 `getUpdates` 接收消息、支持 Mini App 验证的 Badelgram。默认服务名为 `Badelgram`，程序和原始配置位于 `/opt/Badelgram`。新版 systemd unit 以动态用户运行，工作目录为 `/var/lib/Badelgram`，启动时通过 systemd 凭据读取 `/opt/Badelgram/config.json` 的只读副本。修改配置后需要重启服务；旧实例请先阅读[名称兼容说明](Systemd.md#从旧品牌升级)，更换 unit 前按 [systemd 迁移说明](Systemd.md#现有实例迁移)迁移数据，避免启动空数据库。
 
 ## 首次配置怎么选
 
@@ -35,11 +35,11 @@
 
 ## 编辑配置文件
 
-以下命令按默认的 Linux systemd 安装编写，在服务器上执行。若使用自定义服务名或目录，请同步替换命令中的 `Topicgram` 和路径。
+以下命令按默认的 Linux systemd 安装编写，在服务器上执行。若使用自定义或旧版服务名，请同步替换命令中的 `Badelgram` 和路径。
 
 ```shell
-cd /opt/Topicgram
-./Topicgram --version
+cd /opt/Badelgram
+./Badelgram --version
 ```
 
 已有 `config.json` 时，先备份再编辑。下面的 `cp -i` 遇到同名备份会询问是否覆盖。需要保留旧备份时请换一个文件名。
@@ -117,11 +117,11 @@ nano config.json
 
 ## 配置 HTTPS 反向代理
 
-只在启用 Mini App 时执行。本例假设 Nginx 和 Topicgram 运行在同一台主机上。
+只在启用 Mini App 时执行。本例假设 Nginx 和 Badelgram 运行在同一台主机上。
 
 1. 将验证域名解析到提供 HTTPS 服务的入口，为该域名部署 Telegram 客户端信任的证书。确保客户端能访问该站点。
 2. `PublicURL` 填站点根地址，例如 `https://verify.example.com`。末尾的 `/` 可以省略。程序自动拼接 `/verify/?challenge=…`，请勿附加 `/verify/`、其他路径、查询参数、片段或登录信息。
-3. `Listen` 填本机 TCP 地址，例如 `127.0.0.1:8080`。Topicgram 在此提供 HTTP 服务。HTTPS 证书由反向代理管理，无需把 8080 端口开放到公网。
+3. `Listen` 填本机 TCP 地址，例如 `127.0.0.1:8080`。Badelgram 在此提供 HTTP 服务。HTTPS 证书由反向代理管理，无需把 8080 端口开放到公网。
 4. 在该域名已有的 HTTPS `server` 块中加入以下配置。如果调整了 `Listen` 端口，请一并更新 `proxy_pass`。
 
 ```nginx
@@ -142,21 +142,21 @@ nginx -t && systemctl reload nginx
 
 ## 启动并检查服务
 
-先在 `/opt/Topicgram` 下检查 JSON 语法。此命令需要 Python 3，成功时没有输出，也不会打印配置内容。它不检查 Token、群权限或字段拼写。
+先在 `/opt/Badelgram` 下检查 JSON 语法。此命令需要 Python 3，成功时没有输出，也不会打印配置内容。它不检查 Token、群权限或字段拼写。
 
 ```shell
 python3 -m json.tool config.json >/dev/null
 ```
 
-首次启动使用 `systemctl start Topicgram`。服务已经运行时，修改配置后使用 `systemctl restart Topicgram`。只修改 JSON 无需执行 `daemon-reload`。
+首次启动使用 `systemctl start Badelgram`。服务已经运行时，修改配置后使用 `systemctl restart Badelgram`。只修改 JSON 无需执行 `daemon-reload`。
 
 ```shell
-systemctl start Topicgram
-systemctl status Topicgram --no-pager
-journalctl -u Topicgram -n 50 --no-pager
+systemctl start Badelgram
+systemctl status Badelgram --no-pager
+journalctl -u Badelgram -n 50 --no-pager
 ```
 
-正常启动时，日志中应先后出现 `[Database] connected database`、`[Bot] Load completed` 和 `[CronJob] Start all cron jobs`。再观察是否持续出现 `Failed to get updates`。后者表示轮询失败，即使服务显示 `active` 也可能收不到消息。排错时可用 `journalctl -u Topicgram -f` 跟踪日志，分享前请遮盖 Token、密钥、用户信息和数据库连接信息。
+正常启动时，日志中应先后出现 `[Database] connected database`、`[Bot] Load completed` 和 `[CronJob] Start all cron jobs`。再观察是否持续出现 `Failed to get updates`。后者表示轮询失败，即使服务显示 `active` 也可能收不到消息。排错时可用 `journalctl -u Badelgram -f` 跟踪日志，分享前请遮盖 Token、密钥、用户信息和数据库连接信息。
 
 Mini App 启动后，分别检查本机监听和公网入口。第二条命令请换成自己的域名，最好从另一台可访问公网的设备再试一次。
 
@@ -174,7 +174,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
 3. 确认管理群中出现该用户的会话话题，在该话题内回复一条消息，确认私聊端能收到。
 4. 若账号已有验证记录或符合常规免验证条件，普通消息可能直接转发。需要稳定测试出题时，可按[风险词测试](#风险词测试)操作。
 
-确认收发正常后，如需开机自启，执行 `systemctl enable Topicgram`，再用 `systemctl is-enabled Topicgram` 确认返回 `enabled`。仓库提供的服务单元含有 `[Install]` 段。若提示缺少安装配置，请先核对 `systemctl cat Topicgram` 中是否有 `WantedBy=multi-user.target`。
+确认收发正常后，如需开机自启，执行 `systemctl enable Badelgram`，再用 `systemctl is-enabled Badelgram` 确认返回 `enabled`。仓库提供的服务单元含有 `[Install]` 段。若提示缺少安装配置，请先核对 `systemctl cat Badelgram` 中是否有 `WantedBy=multi-user.target`。
 
 ## 设置审核话题
 
@@ -182,7 +182,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
 
 1. 在 `Bot.GroupId` 指向的管理群中新建一个独立话题，例如「验证审核」。保留普通用户的会话话题用于收发消息。
 2. 群主或管理员以个人身份在新话题中发送 `/topicid`。如果机器人回复「当前话题 ID 为 42」，就将 `Captcha.ReviewTopicId` 设为数字 `42`。如果返回 `0`，请切换到刚创建的独立话题。
-3. 保存并执行 `systemctl restart Topicgram`。之后触发的新验证会在该话题生成审核卡片，显示昵称、`@username`、用户 ID 和原因，并在机器人可读取头像时展示头像。无头像或头像不可用时会使用文字卡片；未设置用户名也不影响审批。命中风险词时会显示该词，卡片不含完整私聊正文。
+3. 保存并执行 `systemctl restart Badelgram`。之后触发的新验证会在该话题生成审核卡片，显示昵称、`@username`、用户 ID 和原因，并在机器人可读取头像时展示头像。无头像或头像不可用时会使用文字卡片；未设置用户名也不影响审批。命中风险词时会显示该词，卡片不含完整私聊正文。
 4. 管理员可点击卡片上的「通过」，或在审核话题内发送 `/approve 用户ID`。用户验证超时后仍可人工通过。重新出题后原卡片失效，封禁中的用户不能通过审核。
 
 例如使用数学题并指定审核话题时，可以把下面的 `Captcha` 加入已有的顶层对象，保留 `Database` 和 `Bot`。使用 Mini App 时只需修改现有的 `ReviewTopicId`，避免重复定义 `Captcha`。
@@ -264,7 +264,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
    }
    ```
 
-3. 重启 Topicgram，从 Telegram 私聊打开新验证，选择「Cloudflare Turnstile」。客户端需要加载 Cloudflare 脚本，服务器也需要能访问 `https://challenges.cloudflare.com/turnstile/v0/siteverify`。
+3. 重启 Badelgram，从 Telegram 私聊打开新验证，选择「Cloudflare Turnstile」。客户端需要加载 Cloudflare 脚本，服务器也需要能访问 `https://challenges.cloudflare.com/turnstile/v0/siteverify`。
 
 开启 Turnstile 后仍可选数独。若网页能打开但没有 Turnstile 选项，请检查配置层级和服务是否已重启。若检查失败，请确认两个键属于同一个 Widget，且站点域名一致。
 
@@ -294,11 +294,11 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
 
 | `Database.SQLite3` 下的字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `File` | 字符串 | 指定数据库文件路径。示例中的 `sqlite.db` 在新版默认服务下指向 `/var/lib/Topicgram/sqlite.db`；旧 unit 使用 `/opt/Topicgram/sqlite.db` |
+| `File` | 字符串 | 指定数据库文件路径。示例中的 `sqlite.db` 在新版默认服务下指向 `/var/lib/Badelgram/sqlite.db`；旧实例应核对原有工作目录，不自动移动数据库 |
 | `BusyTimeout` | 非负整数，毫秒 | 遇到数据库锁时等待的时间。省略或填 `0` 使用 `5000` 毫秒 |
 | `JournalMode` | 字符串 | SQLite 日志模式，省略或留空使用 `WAL` |
 
-相对路径从进程工作目录解析。即使通过 `--config` 指定了另一个目录中的 JSON 文件，数据库路径仍以工作目录为准。新版 unit 使用 `StateDirectory`，在主机上通常以 `/var/lib/Topicgram` 链接到 `/var/lib/private/Topicgram`，服务停止后仍保留数据。运行中的 WAL 数据库可能有尚未合并到主文件的记录，在线备份可使用 SQLite 的 `.backup` 命令。请将备份保存在访问受限的目录中。使用自定义绝对路径前请阅读 [systemd 路径限制](Systemd.md#自定义路径及兼容性)。
+相对路径从进程工作目录解析。即使通过 `--config` 指定了另一个目录中的 JSON 文件，数据库路径仍以工作目录为准。新版 unit 使用 `StateDirectory`，在主机上通常以 `/var/lib/Badelgram` 链接到 `/var/lib/private/Badelgram`，服务停止后仍保留数据。运行中的 WAL 数据库可能有尚未合并到主文件的记录，在线备份可使用 SQLite 的 `.backup` 命令。请将备份保存在访问受限的目录中。使用自定义绝对路径前请阅读 [systemd 路径限制](Systemd.md#自定义路径及兼容性)。
 
 ### MySQL、PostgreSQL 和 Oracle
 
@@ -312,9 +312,9 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
   "MySQL": {
     "Host": "mysql.example.com",
     "Port": 3306,
-    "User": "topicgram",
+    "User": "badelgram",
     "Password": "替换为数据库密码",
-    "Name": "topicgram",
+    "Name": "badelgram",
     "TLS": true
   }
 }
@@ -328,9 +328,9 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
   "Postgres": {
     "Host": "pg.example.com",
     "Port": 5432,
-    "User": "topicgram",
+    "User": "badelgram",
     "Password": "替换为数据库密码",
-    "Name": "topicgram",
+    "Name": "badelgram",
     "TLS": true
   }
 }
@@ -344,7 +344,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
   "Oracle": {
     "Host": "oracle.example.com",
     "Port": 2484,
-    "User": "topicgram",
+    "User": "badelgram",
     "Password": "替换为数据库密码",
     "Service": "替换为 Oracle 服务名",
     "TLS": true
@@ -366,11 +366,11 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
 
 ## 故障排查
 
-先查看最近一次启动的日志。默认 systemd 单元会在进程退出约 20 秒后尝试重启。若配置错误导致反复重启，可先执行 `systemctl stop Topicgram`，修正配置后再启动。
+先查看最近一次启动的日志。默认 systemd 单元会在进程退出约 20 秒后尝试重启。若配置错误导致反复重启，可先执行 `systemctl stop Badelgram`，修正配置后再启动。
 
 | 日志或现象 | 检查方法 |
 | --- | --- |
-| `Unable to read config file` 或 `CREDENTIALS` 启动错误 | 用 `systemctl cat Topicgram` 核对 `LoadCredential`、`ExecStart` 和原始配置路径；原始文件应由 root 持有且可读 |
+| `Unable to read config file` 或 `CREDENTIALS` 启动错误 | 用 `systemctl cat Badelgram` 核对 `LoadCredential`、`ExecStart` 和原始配置路径；原始文件应由 root 持有且可读 |
 | `Unable to parse config file` | 检查 JSON 语法、编码和字段类型，尤其是带引号的数字及布尔值 |
 | `Unknown database type` 或数据库初始化失败 | 检查 `Database.Type` 小写拼写、配套对象、SQLite 目录权限，或外部数据库连接与建表权限 |
 | `Invalid Bot Token` 或 `Unauthorized` | 确认已填完整的有效 Token，未残留占位符、空格或换行 |
@@ -384,12 +384,12 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
 | 页面显示「本次验证已结束」 | 从 Telegram 私聊打开最新按钮，确认未超时、未重新出题且服务器时间准确。过期后发送 `/retry` |
 | 审核区没有新卡片 | 在专用话题用个人身份重新发送 `/topicid`，核对 `ReviewTopicId`，重启后触发一次新验证 |
 
-如果修改前已保存一份可用的 `config.json.bak`，可以在 `/opt/Topicgram` 下恢复配置。请先确认备份内容和版本，恢复会覆盖当前配置，数据库内容保持不变。
+如果修改前已保存一份可用的 `config.json.bak`，可以在 `/opt/Badelgram` 下恢复配置。请先确认备份内容和版本，恢复会覆盖当前配置，数据库内容保持不变。
 
 ```shell
 install -m 600 config.json.bak config.json
-systemctl restart Topicgram
-journalctl -u Topicgram -n 30 --no-pager
+systemctl restart Badelgram
+journalctl -u Badelgram -n 30 --no-pager
 ```
 
-配置定义可查阅[程序入口](../cmd/Topicgram/config.go)、[机器人参数](../model/type_bot_config.go)、[验证参数和默认值](../services/verification/config.go)及[数据库适配器](../config/)。
+配置定义可查阅[程序入口](../cmd/Badelgram/config.go)、[机器人参数](../model/type_bot_config.go)、[验证参数和默认值](../services/verification/config.go)及[数据库适配器](../config/)。

@@ -21,7 +21,7 @@ curl -fsSL "https://raw.githubusercontent.com/kobe-koto/Badelgram/master/scripts
 
 ---
 
-2. 进入 `/opt/Topicgram` 文件夹
+2. 进入 `/opt/Badelgram` 文件夹
 
 ---
 
@@ -33,7 +33,7 @@ curl -fsSL "https://raw.githubusercontent.com/kobe-koto/Badelgram/master/scripts
 {
   "Web": {
     "Type": "unix",
-    "Listen": "/run/Topicgram.sock"
+    "Listen": "/run/Badelgram.sock"
   },
   "Database": {
     "Type": "sqlite3",
@@ -64,7 +64,7 @@ curl -fsSL "https://raw.githubusercontent.com/kobe-koto/Badelgram/master/scripts
 {
   "Web": {
     "Type": "unix",
-    "Listen": "/run/Topicgram.sock"
+    "Listen": "/run/Badelgram.sock"
   },
   "Database": {
     "Type": "mysql",
@@ -93,7 +93,7 @@ curl -fsSL "https://raw.githubusercontent.com/kobe-koto/Badelgram/master/scripts
 
 > 文件编码必须为 `UTF-8`
 
-`/run/Topicgram.sock` 为 `Unix Socket` 监听地址, 如果有多个 Bot 请将 `Topicgram` 更换成不一样的名字
+`/run/Badelgram.sock` 为 `Unix Socket` 监听地址, 如果有多个 Bot 请将 `Badelgram` 更换成不一样的名字
 
 > 替换 GroupId 为你的转发群组, 将 Bot 设置为管理员, 授予 **删除消息, 置顶消息, 管理话题** 权限
 
@@ -102,7 +102,7 @@ curl -fsSL "https://raw.githubusercontent.com/kobe-koto/Badelgram/master/scripts
 4. 启动
 
 ```shell
-systemctl enable --now Topicgram # Topicgram 为默认服务名, 如果您安装了多个 Bot 请自行修改服务名称
+systemctl enable --now Badelgram # Badelgram 为默认服务名, 如果您安装了多个 Bot 请自行修改服务名称
 ```
 
 5.  在 宝塔面板 (aaPanel) 添加网站并配置 SSL (开启强制 HTTPS)
@@ -113,7 +113,7 @@ systemctl enable --now Topicgram # Topicgram 为默认服务名, 如果您安装
 
 7. 配置反向代理
 
-目标 URL 填写 `http://unix:/run/Topicgram.sock` (上文的 `Web` 节 `Listen` 字段)
+目标 URL 填写 `http://unix:/run/Badelgram.sock` (上文的 `Web` 节 `Listen` 字段)
 
 发送域名 `$host`
 
@@ -126,7 +126,7 @@ systemctl enable --now Topicgram # Topicgram 为默认服务名, 如果您安装
 underscores_in_headers on;
 
 location ^~ / {
-    proxy_pass http://unix:/run/Topicgram.sock;
+    proxy_pass http://unix:/run/Badelgram.sock;
     proxy_set_header Host $host;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $http_connection;

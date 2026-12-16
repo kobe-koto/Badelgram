@@ -1,7 +1,7 @@
 package bots
 
 import (
-	"Topicgram/i18n"
+	"Badelgram/i18n"
 	"slices"
 	"strings"
 

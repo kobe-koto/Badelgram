@@ -1,9 +1,9 @@
 package jobs
 
 import (
-	. "Topicgram/database"
-	"Topicgram/model"
-	"Topicgram/services/cron"
+	. "Badelgram/database"
+	"Badelgram/model"
+	"Badelgram/services/cron"
 	"time"
 
 	"gitlab.com/CoiaPrant/clog"

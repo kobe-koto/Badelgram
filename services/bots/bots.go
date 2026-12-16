@@ -1,10 +1,10 @@
 package bots
 
 import (
-	"Topicgram/i18n"
-	"Topicgram/model"
-	"Topicgram/services/verification"
-	"Topicgram/utils"
+	"Badelgram/i18n"
+	"Badelgram/model"
+	"Badelgram/services/verification"
+	"Badelgram/utils"
 	"context"
 	"fmt"
 	"time"

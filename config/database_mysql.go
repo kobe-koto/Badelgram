@@ -1,8 +1,8 @@
 package config
 
 import (
-	. "Topicgram/common"
-	"Topicgram/pkg/proxy"
+	. "Badelgram/common"
+	"Badelgram/pkg/proxy"
 	"context"
 	"crypto/tls"
 	"fmt"

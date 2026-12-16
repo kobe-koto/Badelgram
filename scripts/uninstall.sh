@@ -36,7 +36,8 @@ print_white() {
 }
 
 clear
-PROGRAM="Topicgram"
+PROGRAM="Badelgram"
+LEGACY_PROGRAM="Topicgram"
 
 service=""
 
@@ -79,7 +80,9 @@ print_cyan "$PROGRAM uninstallation script"
     if [ -n "$service" ]; then
         if [ "$service" == "all" ]; then
             for DIR in $(ls /opt); do
-                [ -f "/opt/$DIR/$PROGRAM" ] && DIRS=("${DIRS[@]}" "$DIR")
+                if [ -f "/opt/$DIR/$PROGRAM" ] || [ -f "/opt/$DIR/$LEGACY_PROGRAM" ]; then
+                    DIRS=("${DIRS[@]}" "$DIR")
+                fi
             done
 
             case ${#DIRS[@]} in
@@ -108,7 +111,7 @@ print_cyan "$PROGRAM uninstallation script"
                 exit 1
             fi
 
-            if [ ! -f "/opt/$service/$PROGRAM" ]; then
+            if [ ! -f "/opt/$service/$PROGRAM" ] && [ ! -f "/opt/$service/$LEGACY_PROGRAM" ]; then
                 print_red "'/opt/$service' not include program!"
                 exit 1
             fi
@@ -124,7 +127,9 @@ print_cyan "$PROGRAM uninstallation script"
         fi
 
         for DIR in $(ls /opt); do
-            [ -f "/opt/$DIR/$PROGRAM" ] && DIRS=("${DIRS[@]}" "$DIR")
+            if [ -f "/opt/$DIR/$PROGRAM" ] || [ -f "/opt/$DIR/$LEGACY_PROGRAM" ]; then
+                DIRS=("${DIRS[@]}" "$DIR")
+            fi
         done
 
         case ${#DIRS[@]} in
@@ -144,7 +149,7 @@ print_cyan "$PROGRAM uninstallation script"
                 print_white " - $DIR"
             done
 
-            while [ -z "$service" ] || [ ! -f "/opt/$service/$PROGRAM" ]; do
+            while [ -z "$service" ] || { [ ! -f "/opt/$service/$PROGRAM" ] && [ ! -f "/opt/$service/$LEGACY_PROGRAM" ]; }; do
                 [ -n "$service" ] && print_red " Wrong input!"
 
                 read -ep " Please type directions you want to uninstall (you can type 'all' for all of listed directions): " service

@@ -1,8 +1,8 @@
 package database
 
 import (
-	"Topicgram/config"
-	"Topicgram/model"
+	"Badelgram/config"
+	"Badelgram/model"
 
 	"gorm.io/gorm"
 )

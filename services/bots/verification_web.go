@@ -1,9 +1,9 @@
 package bots
 
 import (
-	. "Topicgram/database"
-	"Topicgram/model"
-	"Topicgram/services/verification"
+	. "Badelgram/database"
+	"Badelgram/model"
+	"Badelgram/services/verification"
 	"context"
 	"net"
 	"net/http"

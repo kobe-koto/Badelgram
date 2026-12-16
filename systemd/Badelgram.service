@@ -1,5 +1,5 @@
 [Unit]
-Description=Topicgram Service
+Description=Badelgram Service
 Documentation=https://github.com/kobe-koto/Badelgram
 Wants=network-online.target
 After=network-online.target
@@ -13,7 +13,7 @@ StateDirectory=%N
 StateDirectoryMode=0700
 WorkingDirectory=/var/lib/%N
 LoadCredential=config.json:/opt/%N/config.json
-ExecStart=/opt/%N/Topicgram --config ${CREDENTIALS_DIRECTORY}/config.json
+ExecStart=/opt/%N/Badelgram --config ${CREDENTIALS_DIRECTORY}/config.json
 UMask=0077
 TasksMax=512
 LimitNOFILE=65536

@@ -1,14 +1,14 @@
 package main
 
 import (
-	. "Topicgram/common"
-	"Topicgram/config"
-	"Topicgram/database"
-	_ "Topicgram/i18n/languages"
-	"Topicgram/pkg/proxy"
-	"Topicgram/services/bots"
-	"Topicgram/services/cron"
-	_ "Topicgram/services/cron/jobs"
+	. "Badelgram/common"
+	"Badelgram/config"
+	"Badelgram/database"
+	_ "Badelgram/i18n/languages"
+	"Badelgram/pkg/proxy"
+	"Badelgram/services/bots"
+	"Badelgram/services/cron"
+	_ "Badelgram/services/cron/jobs"
 	"encoding/json"
 	"flag"
 	"net/url"

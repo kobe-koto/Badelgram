@@ -1,6 +1,6 @@
 version: 2
 
-project_name: Topicgram
+project_name: Badelgram
 
 env:
   - GOFLAGS=-mod=readonly
@@ -11,9 +11,9 @@ before:
     - go mod download
 
 builds:
-  - id: Topicgram
-    main: ./cmd/Topicgram
-    binary: Topicgram
+  - id: Badelgram
+    main: ./cmd/Badelgram
+    binary: Badelgram
     tool: "go"
     flags:
       - -trimpath
@@ -28,9 +28,9 @@ builds:
       - arm64
 
 archives:
-  - id: Topicgram
+  - id: Badelgram
     ids:
-      - Topicgram
+      - Badelgram
     formats: ["tar.gz"]
     strip_binary_directory: true
     name_template: '{{ .Binary }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'

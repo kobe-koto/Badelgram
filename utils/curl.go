@@ -1,8 +1,8 @@
 package utils
 
 import (
-	. "Topicgram/common"
-	"Topicgram/pkg/proxy"
+	. "Badelgram/common"
+	"Badelgram/pkg/proxy"
 	"bytes"
 	"io"
 	"net/http"

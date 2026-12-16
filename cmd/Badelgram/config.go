@@ -1,9 +1,9 @@
 package main
 
 import (
-	"Topicgram/config"
-	"Topicgram/model"
-	"Topicgram/services/verification"
+	"Badelgram/config"
+	"Badelgram/model"
+	"Badelgram/services/verification"
 )
 
 type Config struct {

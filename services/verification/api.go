@@ -184,5 +184,5 @@ func (app *MiniApp) verifyTurnstile(ctx context.Context, input submission) (bool
 	}
 	public, _ := url.Parse(app.PublicURL)
 	return response.StatusCode == http.StatusOK && result.Success && strings.EqualFold(result.Hostname, public.Hostname()) &&
-		result.Action == "topicgram" && result.CData == input.Challenge, nil
+		result.Action == "badelgram" && result.CData == input.Challenge, nil
 }

@@ -1,7 +1,7 @@
 {
     "Web": {
         "Type": "unix",
-        "Listen": "/run/Topicgram.sock"
+        "Listen": "/run/Badelgram.sock"
     },
     "Database": {
         "Type": "sqlite3",

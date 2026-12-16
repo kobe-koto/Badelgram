@@ -1,11 +1,11 @@
 package bots
 
 import (
-	. "Topicgram/database"
-	"Topicgram/i18n"
-	"Topicgram/model"
-	"Topicgram/services/captcha"
-	"Topicgram/services/verification"
+	. "Badelgram/database"
+	"Badelgram/i18n"
+	"Badelgram/model"
+	"Badelgram/services/captcha"
+	"Badelgram/services/verification"
 	"strconv"
 	"strings"
 

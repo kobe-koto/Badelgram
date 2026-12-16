@@ -1,7 +1,7 @@
 package bots
 
 import (
-	"Topicgram/i18n"
+	"Badelgram/i18n"
 
 	botapi "github.com/OvyFlash/telegram-bot-api"
 )

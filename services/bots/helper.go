@@ -1,8 +1,8 @@
 package bots
 
 import (
-	. "Topicgram/database"
-	"Topicgram/model"
+	. "Badelgram/database"
+	"Badelgram/model"
 	"strings"
 
 	botapi "github.com/OvyFlash/telegram-bot-api"

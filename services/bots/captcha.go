@@ -1,10 +1,10 @@
 package bots
 
 import (
-	. "Topicgram/database"
-	"Topicgram/i18n"
-	"Topicgram/model"
-	"Topicgram/services/captcha"
+	. "Badelgram/database"
+	"Badelgram/i18n"
+	"Badelgram/model"
+	"Badelgram/services/captcha"
 	"crypto/rand"
 	"encoding/binary"
 	"fmt"

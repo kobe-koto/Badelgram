@@ -1,16 +1,16 @@
 {
     "Web": {
         "Type": "unix",
-        "Listen": "/run/Topicgram.sock"
+        "Listen": "/run/Badelgram.sock"
     },
     "Database": {
         "Type": "mysql",
         "MySQL": {
             "Host": "localhost",
             "Port": 3306,
-            "User": "topicgram",
+            "User": "badelgram",
             "Password": "password",
-            "Name": "topicgram"
+            "Name": "badelgram"
         }
     },
     "Bot": {

@@ -163,7 +163,7 @@ function setupTurnstile(sitekey) {
       panel.textContent = ''
       try {
         turnstileWidget = window.turnstile.render(panel, {
-          sitekey, action: 'topicgram', cData: challenge,
+          sitekey, action: 'badelgram', cData: challenge,
           size: panel.clientWidth < 310 ? 'compact' : 'normal',
           callback: token => submit('turnstile', token),
           'error-callback': () => { error.textContent = '浏览器检查暂不可用，请选择其他方式。' }
@@ -176,8 +176,8 @@ function setupTurnstile(sitekey) {
     const script = document.createElement('script')
     loading = true
     panel.textContent = '正在加载…'
-    window.onTopicgramTurnstileLoad = render
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTopicgramTurnstileLoad'
+    window.onBadelgramTurnstileLoad = render
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onBadelgramTurnstileLoad'
     script.onerror = () => {
       loading = false
       panel.textContent = '无法连接 Cloudflare，请收起后重试或选择其他方式。'

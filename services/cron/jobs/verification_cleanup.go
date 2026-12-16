@@ -1,8 +1,8 @@
 package jobs
 
 import (
-	"Topicgram/services/bots"
-	"Topicgram/services/cron"
+	"Badelgram/services/bots"
+	"Badelgram/services/cron"
 
 	"gitlab.com/CoiaPrant/clog"
 )

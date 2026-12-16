@@ -14,7 +14,7 @@ curl -fsSL "https://raw.githubusercontent.com/kobe-koto/Badelgram/master/scripts
 
 ---
 
-2. 进入 `/opt/Topicgram` 文件夹
+2. 进入 `/opt/Badelgram` 文件夹
 
 ---
 
@@ -70,5 +70,5 @@ curl -fsSL "https://raw.githubusercontent.com/kobe-koto/Badelgram/master/scripts
 5. 启动
 
 ```shell
-systemctl enable --now Topicgram # Topicgram 为默认服务名, 如果您安装了多个 Bot 请自行修改服务名称
+systemctl enable --now Badelgram # Badelgram 为默认服务名, 如果您安装了多个 Bot 请自行修改服务名称
 ```
