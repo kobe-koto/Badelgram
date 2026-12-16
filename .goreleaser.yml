@@ -45,7 +45,7 @@ checksum:
   name_template: "checksums.txt"
 
 snapshot:
-  version_template: '0.0.0-dev.{{ .FullCommit }}'
+  version_template: '{{ .RawVersion }}-dev.{{ .FullCommit }}'
 
 release:
   draft: true

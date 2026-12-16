@@ -41,6 +41,7 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
           submodules: recursive
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -52,7 +53,6 @@ jobs:
           VERSION_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
           commit="$(git rev-parse HEAD)"
-          version="0.0.0-dev.${commit}"
           prerelease=true
           if [[ "$TAGGED_RELEASE" == true ]]; then
             if [[ ! "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
@@ -63,6 +63,15 @@ jobs:
             if [[ "${version%%+*}" != *-* ]]; then
               prerelease=false
             fi
+          else
+            base_version=0.0.0
+            while IFS= read -r candidate; do
+              if [[ "$candidate" != *-dev.* && "$candidate" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+                base_version="${BASH_REMATCH[1]}"
+                break
+              fi
+            done < <(git tag --merged HEAD --list 'v*' --sort=-version:refname)
+            version="${base_version}-dev.${commit}"
           fi
           printf 'tag=v%s\nversion=%s\nprerelease=%s\ncommit=%s\ntagged=%s\n' \
             "$version" "$version" "$prerelease" "$commit" "$TAGGED_RELEASE" >> "$GITHUB_OUTPUT"
@@ -154,7 +163,6 @@ jobs:
           RELEASE_TAG: ${{ needs.check.outputs.tag }}
           PRERELEASE: ${{ needs.check.outputs.prerelease }}
           COMMIT_SHA: ${{ needs.check.outputs.commit }}
-          TAGGED_RELEASE: ${{ needs.check.outputs.tagged }}
         run: |
           if existing_draft="$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null)"; then
             if [[ "$existing_draft" == false ]]; then
@@ -165,14 +173,10 @@ jobs:
             printf 'Commit: [%s](%s/%s/commit/%s)\n\nWorkflow: %s/%s/actions/runs/%s\n' \
               "$COMMIT_SHA" "$GITHUB_SERVER_URL" "$GH_REPO" "$COMMIT_SHA" \
               "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID" > release-notes.md
+            title="$RELEASE_TAG"
             if [[ "$PRERELEASE" == true ]]; then
-              title="Development ${COMMIT_SHA:0:12}"
-              if [[ "$TAGGED_RELEASE" == true ]]; then
-                title="$RELEASE_TAG"
-              fi
               flags=(--prerelease --target "$COMMIT_SHA")
             else
-              title="$RELEASE_TAG"
               flags=(--verify-tag --generate-notes)
             fi
             gh release create "$RELEASE_TAG" --title "$title" --notes-file release-notes.md \
