@@ -8,6 +8,7 @@
   --link: var(--tg-theme-link-color, #0569a9);
   --line: color-mix(in srgb, var(--ink) 18%, transparent);
   --tint: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  --motion-emphasized: cubic-bezier(0.2, 0, 0, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -27,6 +28,18 @@ header { font-weight: 650; font-size: 15px; color: var(--link); gap: 7px; }
 time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
 svg { width: 23px; height: 23px; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 h1 { margin: 22px 0 4px; font-size: 27px; }
+.screen-title { position: relative; min-height: 1.35em; overflow: hidden; }
+.title-layer { display: block; }
+.title-layer + .title-layer { position: absolute; inset: 0; }
+.title-exit { animation: title-exit 220ms var(--motion-emphasized) both; }
+.title-enter { animation: title-enter 220ms var(--motion-emphasized) both; }
+@keyframes title-exit {
+  to { opacity: 0; transform: translateX(-24px); }
+}
+@keyframes title-enter {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
 p, small { color: var(--muted); font-weight: 400; font-size: 14px; margin: 0 0 18px; }
 small { display: block; margin: 3px 0 0; font-size: 13px; }
 button { border: 0; border-radius: 10px; font: inherit; font-weight: 600; color: inherit; background: transparent; cursor: pointer; touch-action: manipulation; }
@@ -64,6 +77,7 @@ section { background: var(--bg); border-radius: 17px; margin-bottom: 12px; }
 @keyframes result-spin { to { transform: rotate(360deg); } }
 @keyframes result-check { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) {
+  .title-exit, .title-enter { animation: none; }
   .result svg, .result.success .result-check { animation: none; }
   .result.success .result-check { stroke-dashoffset: 0; }
 }

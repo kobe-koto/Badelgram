@@ -7,13 +7,45 @@ let sending = false
 let countdown
 let selected
 let turnstileWidget
+let titleCurrent = element('title-current')
+let titleNext = element('title-next')
+let titleTransition
+let titlePending
+
+function currentTitle() {
+  return titleCurrent.textContent
+}
+
+function setTitle(value) {
+  if (currentTitle() === value && !titleTransition) return
+  if (titleTransition) {
+    titlePending = value
+    return
+  }
+  element('title').setAttribute('aria-label', value)
+  titleNext.textContent = value
+  titleCurrent.classList.add('title-exit')
+  titleNext.classList.add('title-enter')
+  titleTransition = setTimeout(() => {
+    titleCurrent.textContent = titleNext.textContent
+    titleCurrent.classList.remove('title-exit')
+    titleNext.textContent = ''
+    titleNext.classList.remove('title-enter')
+    titleTransition = undefined
+    if (titlePending !== undefined) {
+      const pending = titlePending
+      titlePending = undefined
+      setTitle(pending)
+    }
+  }, 220)
+}
 
 function finish(title, message, success = false) {
   finished = true
   clearInterval(countdown)
   element('timer').textContent = ''
   element('timer').hidden = true
-  element('title').textContent = title
+  setTitle(title)
   element('status').textContent = message
   element('methods').hidden = true
   element('result').hidden = !success
@@ -42,10 +74,10 @@ async function request(method, answer) {
 async function submit(method, answer) {
   if (finished || sending) return
   sending = true
-  const title = element('title').textContent
+  const title = currentTitle()
   const status = element('status').textContent
   error.textContent = ''
-  element('title').textContent = '正在提交验证'
+  setTitle('正在提交验证')
   element('status').textContent = '正在确认验证结果，请稍候…'
   element('methods').hidden = true
   element('timer').hidden = true
@@ -58,7 +90,7 @@ async function submit(method, answer) {
     setTimeout(() => app.close(), 1200)
   } catch (reason) {
     if (finished) return
-    element('title').textContent = title
+    setTitle(title)
     element('status').textContent = status
     element('methods').hidden = false
     element('timer').hidden = false
