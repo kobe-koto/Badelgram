@@ -20,6 +20,7 @@ function setTitle(value) {
   if (currentTitle() === value && !titleTransition) return
   if (titleTransition) {
     titlePending = value
+    element('title').setAttribute('aria-label', value)
     return
   }
   element('title').setAttribute('aria-label', value)
@@ -48,8 +49,20 @@ function finish(title, message, success = false) {
   setTitle(title)
   element('status').textContent = message
   element('methods').hidden = true
-  element('result').hidden = !success
-  element('result').classList.toggle('success', success)
+  const result = element('result')
+  result.hidden = !success
+  if (success) {
+    const ring = result.querySelector('.result-ring')
+    const current = getComputedStyle(ring)
+    ring.style.strokeDasharray = current.strokeDasharray
+    ring.style.strokeDashoffset = current.strokeDashoffset
+    ring.style.transform = current.transform
+    result.classList.add('success')
+    ring.getBoundingClientRect()
+    ring.style.strokeDasharray = '214 0'
+  } else {
+    result.classList.remove('success')
+  }
   element('close').hidden = !app
 }
 
@@ -81,8 +94,9 @@ async function submit(method, answer) {
   element('status').textContent = '正在确认验证结果，请稍候…'
   element('methods').hidden = true
   element('timer').hidden = true
-  element('result').classList.remove('success')
-  element('result').hidden = false
+  const result = element('result')
+  result.classList.remove('success')
+  result.hidden = false
   try {
     await request(method, answer)
     if (finished) return
@@ -94,7 +108,7 @@ async function submit(method, answer) {
     element('status').textContent = status
     element('methods').hidden = false
     element('timer').hidden = false
-    element('result').hidden = true
+    result.hidden = true
     error.textContent = reason.message
     if (method === 'turnstile' && turnstileWidget !== undefined && typeof window.turnstile?.reset === 'function') window.turnstile.reset(turnstileWidget)
   } finally {
