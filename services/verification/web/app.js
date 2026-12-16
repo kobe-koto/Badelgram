@@ -100,8 +100,7 @@ function showPanel(next) {
 function finish(title, message, success = false) {
   finished = true
   clearInterval(countdown)
-  element('timer').textContent = ''
-  element('timer').hidden = true
+  showTimer(false)
   setHeading(title, message)
   const result = element('result')
   showPanel(success ? result : undefined)
@@ -126,6 +125,12 @@ function expire() {
   finish('本次验证已结束', '如果还未通过，请返回私聊发送 /retry 重新验证。')
 }
 
+function showTimer(visible) {
+  const timer = element('timer')
+  timer.classList.toggle('faded', !visible)
+  timer.setAttribute('aria-hidden', String(!visible))
+}
+
 async function request(method, answer) {
   const response = await fetch('api', {
     method: 'POST',
@@ -144,7 +149,7 @@ async function submit(method, answer) {
   const previousHeading = heading
   error.textContent = ''
   setHeading('正在提交验证', '正在确认验证结果，请稍候…')
-  element('timer').hidden = true
+  showTimer(false)
   const result = element('result')
   result.classList.remove('success')
   showPanel(result)
@@ -158,7 +163,7 @@ async function submit(method, answer) {
     setHeading(previousHeading.title, previousHeading.status)
     error.textContent = reason.message
     showPanel(element('methods'))
-    element('timer').hidden = false
+    showTimer(true)
     if (method === 'turnstile' && turnstileWidget !== undefined && typeof window.turnstile?.reset === 'function') window.turnstile.reset(turnstileWidget)
   } finally {
     sending = false
