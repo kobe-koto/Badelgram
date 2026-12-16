@@ -5,7 +5,6 @@ const error = element('error')
 let finished = false
 let sending = false
 let countdown
-let level
 let selected
 let turnstileWidget
 
@@ -29,7 +28,7 @@ async function request(method, answer) {
   const response = await fetch('api', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({initData: app.initData, challenge, method, level, answer})
+    body: JSON.stringify({initData: app.initData, challenge, method, answer})
   })
   if (response.status === 410 || response.status === 401) expire()
   if (response.status === 422) throw new Error(method === 'sudoku' ? '答案有误，请检查盘面。' : '验证未通过，请重试或换一种方式。')
@@ -174,33 +173,27 @@ function drawPuzzle({size, boxRows, grid}) {
   send.onclick = () => submit('sudoku', values.join(''))
 }
 
-function setupSudoku(levels) {
-  const labels = {easy: '简单 4×4', medium: '中等 6×6', hard: '困难 9×9'}
-  async function choose(next) {
-    if (level === next) return
-    level = next
+function setupSudoku() {
+  let loaded = false
+  let loading = false
+  element('sudoku').onclick = async () => {
+    if (finished || !toggle(element('sudoku'), element('game')) || loading || loaded) return
+    loading = true
     error.textContent = ''
     element('rules').textContent = '正在生成题目…'
     element('board').replaceChildren()
     element('pad').replaceChildren()
     element('submit').disabled = true
-    for (const button of element('levels').children) button.setAttribute('aria-pressed', String(button.value === next))
     try {
       const puzzle = await request('puzzle')
-      if (level === next) drawPuzzle(puzzle)
+      if (finished) return
+      drawPuzzle(puzzle)
+      loaded = true
     } catch (reason) {
-      if (level !== next) return
-      level = null
-      element('rules').textContent = '加载失败，请点击难度重试。'
+      if (!finished) element('rules').textContent = '加载失败，请收起数独后重新打开以重试。'
+    } finally {
+      loading = false
     }
-  }
-  for (const name of levels) {
-    const button = makeButton(labels[name], () => choose(name))
-    button.value = name
-    element('levels').append(button)
-  }
-  element('sudoku').onclick = () => {
-    if (toggle(element('sudoku'), element('game')) && !level) choose(levels[0])
   }
 }
 
@@ -221,7 +214,7 @@ async function start() {
   if (finished) return
   element('status').textContent = '任选一种方式完成验证，即可继续对话。'
   element('methods').hidden = false
-  setupSudoku(options.levels)
+  setupSudoku()
   if (options.siteKey) setupTurnstile(options.siteKey)
   if (options.biometrics) setupBiometrics()
 }

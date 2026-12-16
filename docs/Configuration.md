@@ -244,12 +244,12 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
 | `Turnstile` | 对象或 `null` | `null` | 配置后增加 Cloudflare Turnstile 选项，缺少任一密钥会导致启动失败 |
 | `Turnstile.SiteKey` | 字符串 | 启用 Turnstile 时必填 | 站点公钥，提供给验证页面 |
 | `Turnstile.SecretKey` | 字符串 | 启用 Turnstile 时必填 | 仅用于服务端请求 Cloudflare，保存在受限的配置文件中 |
-| `Sudoku.Difficulty` | 字符串 | `easy` | 允许用户选择的最低难度，使用小写英文 |
+| `Sudoku.Difficulty` | 字符串 | `easy` | 管理员固定指定的数独难度，使用小写英文；修改后重启生效，用户端不可选择 |
 
-| 最低难度 | 客户端可选盘面 |
+| 配置难度 | 用户答题盘面 |
 | --- | --- |
-| `easy` | 4×4、6×6、9×9 |
-| `medium` | 6×6、9×9 |
+| `easy` | 4×4 |
+| `medium` | 6×6 |
 | `hard` | 9×9 |
 
 ### 启用 Cloudflare Turnstile

@@ -30,15 +30,13 @@ type submission struct {
 	InitData  string `json:"initData"`
 	Challenge string `json:"challenge"`
 	Method    string `json:"method"`
-	Level     string `json:"level"`
 	Answer    string `json:"answer"`
 }
 
 type options struct {
-	Seconds    int64    `json:"seconds"`
-	Biometrics bool     `json:"biometrics"`
-	SiteKey    string   `json:"siteKey,omitempty"`
-	Levels     []string `json:"levels"`
+	Seconds    int64  `json:"seconds"`
+	Biometrics bool   `json:"biometrics"`
+	SiteKey    string `json:"siteKey,omitempty"`
 }
 
 func (api *API) userID(initData string) int64 {
@@ -106,7 +104,6 @@ func (api *API) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 	app := api.Config.MiniApp
-	allowed := levels[slices.Index(levels, app.Sudoku.Difficulty):]
 	writer.Header().Set("Content-Type", "application/json")
 	valid := false
 	switch input.Method {
@@ -114,7 +111,6 @@ func (api *API) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 		info := options{
 			Seconds:    sent + int64(api.Config.Timeout) - time.Now().Unix(),
 			Biometrics: app.TrustBiometrics,
-			Levels:     allowed,
 		}
 		if app.Turnstile != nil {
 			info.SiteKey = app.Turnstile.SiteKey
@@ -122,11 +118,7 @@ func (api *API) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 		json.NewEncoder(writer).Encode(info)
 		return
 	case "puzzle", "sudoku":
-		if !slices.Contains(allowed, input.Level) {
-			writer.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		board := newPuzzle(api.Token, challenge, input.Level)
+		board := newPuzzle(api.Token, challenge, app.Sudoku.Difficulty)
 		if input.Method == "puzzle" {
 			json.NewEncoder(writer).Encode(board)
 			return

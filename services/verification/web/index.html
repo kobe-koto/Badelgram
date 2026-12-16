@@ -36,11 +36,10 @@
       <section>
         <button class="method" id="sudoku" aria-expanded="false" aria-controls="game">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></svg>
-          <span>数独<small>补全空格，选择适合的难度</small></span>
+          <span>数独<small>补全空格，每行每列数字不重复</small></span>
           <span class="arrow">›</span>
         </button>
         <div id="game" hidden>
-          <div id="levels" aria-label="数独难度"></div>
           <p id="rules"></p>
           <div id="board" aria-label="数独盘面"></div>
           <div id="pad"></div>
