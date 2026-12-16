@@ -1,0 +1,160 @@
+name: CI and releases
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CGO_ENABLED: '0'
+  GOFLAGS: -mod=readonly
+  GOTOOLCHAIN: local
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Set release version
+        id: version
+        run: |
+          version="0.0.0-dev.${GITHUB_SHA}"
+          prerelease=true
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+              printf 'Unsupported version tag: %s\n' "$GITHUB_REF_NAME" >&2
+              exit 1
+            fi
+            version="${GITHUB_REF_NAME#v}"
+            if [[ "${version%%+*}" != *-* ]]; then
+              prerelease=false
+            fi
+          fi
+          printf 'tag=v%s\nversion=%s\nprerelease=%s\n' \
+            "$version" "$version" "$prerelease" >> "$GITHUB_OUTPUT"
+      - name: Download modules
+        run: go mod download
+      - name: Test
+        run: go test ./...
+      - name: Vet
+        run: go vet ./...
+
+  build:
+    name: Build Linux ${{ matrix.arch }}
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Build and package
+        env:
+          GOOS: linux
+          GOARCH: ${{ matrix.arch }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          staging="$(mktemp -d)"
+          trap 'rm -rf "$staging"' EXIT
+          go build -trimpath -ldflags="-s -w -X main.version=$VERSION" \
+            -o "$staging/Topicgram" ./cmd/Topicgram
+          if [[ "$GOARCH" == amd64 ]]; then
+            actual_version="$("$staging/Topicgram" --version 2>&1)"
+            [[ "$actual_version" == "$VERSION" ]]
+          fi
+          cp -R README.md LICENSE docs examples systemd "$staging/"
+          mkdir -p artifacts
+          tar -czf "artifacts/Topicgram_${VERSION}_${GOOS}_${GOARCH}.tar.gz" -C "$staging" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Topicgram-linux-${{ matrix.arch }}
+          path: artifacts/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish release
+    if: github.event_name == 'push'
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ needs.check.outputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Topicgram-linux-*
+          path: artifacts
+          merge-multiple: true
+      - name: Generate checksums
+        working-directory: artifacts
+        run: sha256sum ./*.tar.gz > checksums.txt
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.check.outputs.tag }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          if existing_draft="$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null)"; then
+            if [[ "$existing_draft" == false ]]; then
+              printf 'Release %s is already published; keeping its assets.\n' "$RELEASE_TAG"
+              exit 0
+            fi
+          else
+            printf 'Commit: [%s](%s/%s/commit/%s)\n\nWorkflow: %s/%s/actions/runs/%s\n' \
+              "$COMMIT_SHA" "$GITHUB_SERVER_URL" "$GH_REPO" "$COMMIT_SHA" \
+              "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID" > release-notes.md
+            if [[ "$PRERELEASE" == true ]]; then
+              title="Development ${COMMIT_SHA:0:12}"
+              if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+                title="$RELEASE_TAG"
+              fi
+              flags=(--prerelease --target "$COMMIT_SHA")
+            else
+              title="$RELEASE_TAG"
+              flags=(--verify-tag --generate-notes)
+            fi
+            gh release create "$RELEASE_TAG" --title "$title" --notes-file release-notes.md \
+              --draft --latest=false "${flags[@]}"
+          fi
+          gh release upload "$RELEASE_TAG" artifacts/* --clobber
+          latest=false
+          if [[ "$PRERELEASE" == false ]]; then
+            latest=true
+          fi
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease="$PRERELEASE" --latest="$latest"
