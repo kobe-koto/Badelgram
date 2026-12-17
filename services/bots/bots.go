@@ -132,7 +132,7 @@ func Load(botConfig *model.BotConfig, captcha verification.Config) error {
 			return err
 		}
 	} else {
-		go getUpdates(ctx, botapi.UpdateConfig{})
+		go getUpdates(ctx, botapi.UpdateConfig{}, botConfig.DeleteWebhookOnConflict)
 	}
 	shutdown = cancel
 

@@ -7,6 +7,9 @@ type BotConfig struct {
 
 	// Webhook enables webhook mode when non-nil; getUpdates polling is used otherwise.
 	Webhook *WebhookConfig
+	// DeleteWebhookOnConflict lets polling mode call deleteWebhook when getUpdates
+	// is rejected because a webhook is still set. Ignored in webhook mode.
+	DeleteWebhookOnConflict bool
 }
 
 type WebhookConfig struct {

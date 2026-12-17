@@ -228,6 +228,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
 | `Bot.Webhook` | 对象或 `null` | `null` | 提供对象时改用 Webhook 接收更新，不再轮询，见 [Webhook 模式](#webhook-模式可选) |
 | `Bot.Webhook.Endpoint` | 字符串 | 启用时必填 | 注册给 Telegram 的公网 HTTPS 地址，例如 `https://bot.example.com/telegram` |
 | `Bot.Webhook.Listen` | 字符串 | `127.0.0.1:8080` | 本机明文 HTTP 监听地址，`主机:端口` 格式。与 `Captcha.MiniApp.Listen` 相同时共用一个服务 |
+| `Bot.DeleteWebhookOnConflict` | 布尔值 | `false` | 仅轮询模式有效。设为 `true` 时，若 `getUpdates` 因该 Bot 仍设置着 Webhook 被拒绝，程序会自动调用 `deleteWebhook` 后继续轮询 |
 | `Captcha` | 对象 | 可省略 | 省略时使用私聊数学题，关闭专用审核卡片 |
 | `Captcha.Timeout` | 整数，秒 | `1` 至 `86400`。省略或填 `0` 时，数学题为 `60`，Mini App 为 `300` | 单次验证有效期，也用于风险词验证通过后的重发窗口 |
 | `Captcha.ReviewTopicId` | 整数 | `0` | `0` 关闭专用审核卡片，正整数指定同群审核话题，负数会导致启动失败 |
@@ -312,7 +313,7 @@ location = /telegram {
 }
 ```
 
-从 Webhook 切回轮询时，删除 `Bot.Webhook` 后还需解除 Telegram 端的 Webhook，否则 `getUpdates` 会被拒绝。
+从 Webhook 切回轮询时，删除 `Bot.Webhook` 后还需解除 Telegram 端的 Webhook，否则 `getUpdates` 会被拒绝。可以临时设置 `"DeleteWebhookOnConflict": true`，让程序在遇到冲突时自动解除。该选项默认关闭：它会删除这个 Token 上**任何**已设置的 Webhook，包括其他服务正在使用的，请确认这个 Token 只给 Badelgram 使用。
 
 ## 数据库配置
 
@@ -414,7 +415,8 @@ location = /telegram {
 | `Invalid Bot Group Id` 或 `chat not found` | 检查数字与负号、群迁移后的 ID 和机器人是否在该群中 |
 | `Topic mode required` | 在管理群中开启话题功能 |
 | `Group administrator required` 或 `Permissions ... required` | 将机器人设为管理员，逐项检查删除消息、置顶消息、管理话题权限 |
-| `Failed to get updates` 或 `Conflict` | 检查 Telegram API 网络连通性、出站代理、旧 Webhook 及其他使用同一 Token 的轮询进程 |
+| `Failed to get updates` 或 `Conflict` | 检查 Telegram API 网络连通性、出站代理及其他使用同一 Token 的轮询进程 |
+| `getUpdates is rejected because a webhook is still set` | 该 Token 仍设有 Webhook。改用 `Bot.Webhook`，手动解除，或设置 `Bot.DeleteWebhookOnConflict` 为 `true` |
 | `Captcha.MiniApp.PublicURL must be an HTTPS origin` | 填写 HTTPS 根地址。暂不使用 Mini App 时把 `MiniApp` 设为 `null` |
 | `address already in use` | 为 `Listen` 选择空闲端口，并同步修改反向代理目标 |
 | 本机 `/verify/` 正常，公网返回 `404` 或 `502` | 检查站点域名、反向代理目标、`/verify/` 前缀和 `proxy_pass` 末尾的斜杠 |
