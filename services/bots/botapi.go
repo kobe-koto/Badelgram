@@ -17,7 +17,7 @@ type BotAPI struct {
 
 func NewBotAPI(b *botapi.BotAPI) *BotAPI {
 	return &BotAPI{
-		BotAPI: b, 
+		BotAPI:      b,
 		mediaGroups: NewMediaGroupCache(),
 	}
 }
