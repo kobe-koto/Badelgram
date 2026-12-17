@@ -68,13 +68,3 @@ systemctl clean --what=state Badelgram.service
 ```
 
 清理状态目录会永久删除其中的数据；自定义或旧版服务名需同步替换 `Badelgram`。
-
-## 使用宝塔面板（aaPanel）
-
-宝塔面板只在启用 Mini App 时需要，用来为验证页面提供 HTTPS：
-
-1. 按上文用安装脚本安装 Badelgram，并按[配置指南](Configuration.md#使用-mini-app-验证)填写 `Captcha.MiniApp`。
-2. 在面板中添加网站（即 `PublicURL` 的域名），申请 SSL 证书并开启强制 HTTPS。使用 Cloudflare CDN 时可使用回源证书。
-3. 在该站点的配置文件中加入[验证页面的反向代理配置](Configuration.md#配置-https-反向代理)。只代理 `/verify/` 路径即可，不需要把整个站点代理给 Badelgram。
-
-旧版文档中通过 `Web` 字段监听 Unix Socket / 443 端口、配置 `Bot.WebHook` 和网站证书的方式已不再适用，当前程序会忽略这些字段。

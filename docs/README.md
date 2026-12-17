@@ -2,7 +2,7 @@
 
 推荐按以下顺序阅读：
 
-1. [安装、升级与卸载](Install.md)：Linux 一键脚本、多实例、宝塔面板。
+1. [安装、升级与卸载](Install.md)：Linux 一键脚本与多实例。
 2. [config.json 配置指南](Configuration.md)：首次配置、数据库、Mini App 反向代理、启动检查和故障排查。
 3. [验证、风险词、封禁词与人工审核](Verification.md)：验证流程、审核话题和管理群命令。
 
