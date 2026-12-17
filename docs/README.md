@@ -1,22 +1,11 @@
 # Badelgram 文档
 
-推荐按以下顺序阅读：
-
-1. [安装、升级与卸载](Install.md)：Linux 一键脚本与多实例。
-2. [config.json 配置指南](Configuration.md)：首次配置、数据库、Mini App 反向代理、启动检查和故障排查。
-3. [验证、风险词、封禁词与人工审核](Verification.md)：验证流程、审核话题和管理群命令。
-
-进阶与维护：
-
-- [systemd 服务加固](Systemd.md)：动态用户、沙箱、可写目录，以及旧实例和 Topicgram 的迁移方式。
-- [GitHub CI 与发布](Releases.md)：分支检查、版本标签发布、开发预发布和本地构建。
-
-配置模板位于 [`examples/`](../examples)：
-
-| 文件 | 用途 |
+| 文档 | 内容 |
 | --- | --- |
-| [`mini_app_sqlite3.json`](../examples/mini_app_sqlite3.json) | SQLite + Mini App 验证 |
-| [`sqlite3.json`](../examples/sqlite3.json) | SQLite + 私聊数学题（最小配置） |
-| [`mysql.json`](../examples/mysql.json) | MySQL |
-| [`postgres.json`](../examples/postgres.json) | PostgreSQL |
-| [`oracle.json`](../examples/oracle.json) | Oracle |
+| [安装、升级与卸载](Install.md) | 一键脚本、多实例 |
+| [配置指南](Configuration.md) | 快速上手、可选功能、参数参考、故障排查 |
+| [验证与风控](Verification.md) | 验证方式、审核话题、风险词与封禁词、命令速查 |
+| [systemd 服务说明](Systemd.md) | 沙箱限制、旧实例迁移（进阶） |
+| [发布流程](Releases.md) | CI 与版本发布（维护者） |
+
+配置模板位于 [`examples/`](../examples)。
