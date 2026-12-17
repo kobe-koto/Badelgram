@@ -10,9 +10,9 @@
 | 暂时没有域名或证书 | [私聊数学题 + SQLite](#使用私聊数学题) | `Bot.Token`、`Bot.GroupId` |
 | 希望管理员也能手动通过验证 | 任选上面一种，启动后再[设置审核话题](#设置审核话题) | 首次启动保留 `Captcha.ReviewTopicId` 为 `0` |
 
-已有 [Mini App 模板](../examples/mini_app_sqlite3.json) 时可以直接修改。首次使用建议先保留 `Turnstile: null` 和 `TrustBiometrics: false`，用数独完成一次收发测试，再按需增加验证方式。
+可以直接修改 [Mini App 模板](../examples/mini_app_sqlite3.json) 或[数学题模板](../examples/sqlite3.json)，其他数据库的模板见 [`examples/`](../examples)。首次使用建议先保留 `Turnstile: null` 和 `TrustBiometrics: false`，用数独完成一次收发测试，再按需增加验证方式。
 
-**从旧版迁移时**，当前程序不读取旧示例里的 `Web` 和 `Bot.WebHook`，也不会通过这些字段加载网站证书或监听 Unix Socket。机器人主动向 Telegram 拉取更新。只有启用 Mini App 时才需要对外提供 HTTPS 验证页面。
+**从旧版迁移时**，当前程序不读取旧配置里的 `Web` 和 `Bot.WebHook`，也不会通过这些字段加载网站证书或监听 Unix Socket。机器人主动向 Telegram 拉取更新。只有启用 Mini App 时才需要对外提供 HTTPS 验证页面。
 
 [准备工作](#准备机器人和管理群) · [编辑配置](#编辑配置文件) · [反向代理](#配置-https-反向代理) · [启动检查](#启动并检查服务) · [参数说明](#参数说明) · [数据库](#数据库配置) · [故障排查](#故障排查)
 

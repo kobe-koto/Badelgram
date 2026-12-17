@@ -1,0 +1,18 @@
+{
+    "Database": {
+        "Type": "postgres",
+        "Postgres": {
+            "Host": "localhost",
+            "Port": 5432,
+            "User": "badelgram",
+            "Password": "password",
+            "Name": "badelgram",
+            "TLS": false
+        }
+    },
+    "Bot": {
+        "Token": "",
+        "GroupId": 0,
+        "LanguageCode": "zh-hans"
+    }
+}

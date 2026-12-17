@@ -1,0 +1,13 @@
+{
+    "Database": {
+        "Type": "sqlite3",
+        "SQLite3": {
+            "File": "sqlite.db"
+        }
+    },
+    "Bot": {
+        "Token": "",
+        "GroupId": 0,
+        "LanguageCode": "zh-hans"
+    }
+}

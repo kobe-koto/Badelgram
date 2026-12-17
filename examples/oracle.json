@@ -1,0 +1,18 @@
+{
+    "Database": {
+        "Type": "oracle",
+        "Oracle": {
+            "Host": "localhost",
+            "Port": 1521,
+            "User": "badelgram",
+            "Password": "password",
+            "Service": "badelgram",
+            "TLS": false
+        }
+    },
+    "Bot": {
+        "Token": "",
+        "GroupId": 0,
+        "LanguageCode": "zh-hans"
+    }
+}
