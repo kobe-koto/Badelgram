@@ -12,7 +12,7 @@
 
 可以直接修改 [Mini App 模板](../examples/mini_app_sqlite3.json) 或[数学题模板](../examples/sqlite3.json)，其他数据库的模板见 [`examples/`](../examples)。首次使用建议先保留 `Turnstile: null` 和 `TrustBiometrics: false`，用数独完成一次收发测试，再按需增加验证方式。
 
-**从旧版迁移时**，当前程序不读取旧配置里的 `Web` 和 `Bot.WebHook`，也不会通过这些字段加载网站证书或监听 Unix Socket。机器人主动向 Telegram 拉取更新。只有启用 Mini App 时才需要对外提供 HTTPS 验证页面。
+**从旧版迁移时**，当前程序不读取旧配置里的 `Web`，也不再加载网站证书或监听 Unix Socket。旧的 `Bot.WebHook`（含 `Host`）**必须删除**：字段名不区分大小写，保留它会被当作新版 `Bot.Webhook` 并因缺少 `Endpoint` 启动失败。需要 Webhook 时请按 [Webhook 模式](#webhook-模式可选)重新配置。
 
 [准备工作](#准备机器人和管理群) · [编辑配置](#编辑配置文件) · [反向代理](#配置-https-反向代理) · [启动检查](#启动并检查服务) · [参数说明](#参数说明) · [数据库](#数据库配置) · [故障排查](#故障排查)
 
@@ -225,6 +225,9 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
 | `Bot.Token` | 字符串 | 必填，不能为空 | BotFather 签发的完整 Token。程序不展开 `${BOT_TOKEN}` 等环境变量占位符 |
 | `Bot.GroupId` | 64 位整数 | 必填，不能为 `0` | 开启话题的管理群 ID。群迁移后请按新群 ID 更新配置 |
 | `Bot.LanguageCode` | 字符串 | 未设置时使用默认英文翻译 | `zh-hans` 或 `zh` 使用简体中文翻译。影响部分管理群通知，私聊提示主要跟随用户的 Telegram 语言 |
+| `Bot.Webhook` | 对象或 `null` | `null` | 提供对象时改用 Webhook 接收更新，不再轮询，见 [Webhook 模式](#webhook-模式可选) |
+| `Bot.Webhook.Endpoint` | 字符串 | 启用时必填 | 注册给 Telegram 的公网 HTTPS 地址，例如 `https://bot.example.com/telegram` |
+| `Bot.Webhook.Listen` | 字符串 | `127.0.0.1:8080` | 本机明文 HTTP 监听地址，`主机:端口` 格式。与 `Captcha.MiniApp.Listen` 相同时共用一个服务 |
 | `Captcha` | 对象 | 可省略 | 省略时使用私聊数学题，关闭专用审核卡片 |
 | `Captcha.Timeout` | 整数，秒 | `1` 至 `86400`。省略或填 `0` 时，数学题为 `60`，Mini App 为 `300` | 单次验证有效期，也用于风险词验证通过后的重发窗口 |
 | `Captcha.ReviewTopicId` | 整数 | `0` | `0` 关闭专用审核卡片，正整数指定同群审核话题，负数会导致启动失败 |
@@ -276,6 +279,40 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://verify.example.com/verify/
 | `Security.InsecureSkipVerify` | 布尔值 | `false` | 保留证书校验。设为 `true` 会削弱 Telegram API 和部分数据库 TLS 连接的证书校验 |
 
 `Proxy` 会影响 Telegram 请求以及 MySQL、PostgreSQL、Oracle 的 TCP 连接。本地 SQLite 不受影响。Turnstile 服务端验证使用独立的 HTTP 客户端，不读取此处的 `Proxy` 和 `Security.InsecureSkipVerify`。如遇 HTTPS 证书问题，请检查主机名、服务器时间和 CA 证书链。
+
+### Webhook 模式（可选）
+
+默认使用 `getUpdates` 轮询，不需要任何入站端口。在 `Bot` 中加入 `Webhook` 对象即改用 Webhook，此时程序不再轮询：
+
+```json
+{
+  "Bot": {
+    "Token": "替换为完整的 Bot Token",
+    "GroupId": -1001234567890,
+    "LanguageCode": "zh-hans",
+    "Webhook": {
+      "Endpoint": "https://bot.example.com/telegram",
+      "Listen": "127.0.0.1:8080"
+    }
+  }
+}
+```
+
+- **程序只提供明文 HTTP**，HTTPS 必须由你自行配置的反向代理终结。
+- `Endpoint` 是 Telegram 推送的完整 HTTPS 地址。端口只能是 `443`、`88` 或 `8443`（Telegram 限制）；路径只能包含字母、数字和 `- . _ ~ /`，不能位于 `/verify/` 之下，也不能带查询参数或片段。反向代理必须**原样转发该路径**，程序按同一路径接收。
+- `Listen` 与 `Endpoint` 相互独立，只决定本机监听地址。与 `Captcha.MiniApp.Listen` 相同时（两者默认都是 `127.0.0.1:8080`），Webhook 和 Mini App 共用一个 HTTP 服务；不同时分别监听。
+- 每次启动时程序调用 `setWebhook` 并生成随机的 `secret_token`，请求头 `X-Telegram-Bot-Api-Secret-Token` 不匹配的请求一律返回 `403`。退出时不删除 Webhook，重启期间的更新由 Telegram 暂存。
+
+反向代理示例（与 Mini App 共用 `127.0.0.1:8080`，`proxy_pass` 末尾不要加 `/`）：
+
+```nginx
+location = /telegram {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+}
+```
+
+从 Webhook 切回轮询时，删除 `Bot.Webhook` 后还需解除 Telegram 端的 Webhook，否则 `getUpdates` 会被拒绝。
 
 ## 数据库配置
 

@@ -1,6 +1,6 @@
 # Linux 安装、升级与卸载
 
-Badelgram 以 systemd 服务运行，通过 `getUpdates` 主动向 Telegram 拉取消息，**不需要 Webhook、入站端口或网站证书**。只有启用 Mini App 验证时，才需要一个 HTTPS 站点反向代理验证页面。
+Badelgram 以 systemd 服务运行，默认通过 `getUpdates` 主动向 Telegram 拉取消息，**不需要入站端口或网站证书**。只有启用 Mini App 验证或可选的 [Webhook 模式](Configuration.md#webhook-模式可选)时，才需要自行配置 HTTPS 反向代理。
 
 脚本需要以 root 运行，要求 systemd 247 或更新版本（可用 `systemctl --version` 检查）。发布包提供 Linux amd64 和 arm64 两种架构。
 

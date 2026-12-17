@@ -8,8 +8,8 @@ import (
 //go:embed web/*
 var assets embed.FS
 
-func (api *API) Handler() http.Handler {
-	mux := http.NewServeMux()
+// Register mounts the Mini App page and API under /verify/ on mux.
+func (api *API) Register(mux *http.ServeMux) {
 	mux.Handle("POST /verify/api", api)
 	for route, file := range map[string]string{"/verify/{$}": "index.html", "/verify/style.css": "style.css", "/verify/app.js": "app.js"} {
 		mux.HandleFunc("GET "+route, func(writer http.ResponseWriter, request *http.Request) {
@@ -20,5 +20,4 @@ func (api *API) Handler() http.Handler {
 			http.ServeFileFS(writer, request, assets, "web/"+file)
 		})
 	}
-	return mux
 }

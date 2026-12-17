@@ -3,7 +3,7 @@
 一个 Telegram PM Bot，使用 Topic/话题 区分用户。
 
 - 每位私聊用户对应管理群中的一个话题，管理员在话题内直接回复即可。
-- 通过 `getUpdates` 拉取消息，无需 Webhook 或公网端口。
+- 默认通过 `getUpdates` 拉取消息，无需公网端口；也可选用 Webhook（需自备 HTTPS 反向代理）。
 - 新用户验证：私聊数学题，或 Mini App（数独、Cloudflare Turnstile、可选生物识别）。
 - 高风险词触发验证、封禁词自动封禁，支持审核话题人工通过。
 - 支持 SQLite、MySQL、PostgreSQL 和 Oracle。
