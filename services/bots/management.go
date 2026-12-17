@@ -59,7 +59,7 @@ func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 		return review || list != nil
 	}
 	switch command {
-	case "/unban":
+	case "/ban", "/unban", "/terminate":
 		if review {
 			return true
 		}
@@ -68,7 +68,7 @@ func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 		}
 		bot.Send(botapi.MessageConfig{
 			BaseChat: botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: msg.MessageThreadID},
-			Text:     "仅群主或管理员可以解封。",
+			Text:     "仅群主或管理员可用，请使用个人身份操作。",
 		})
 		return true
 	case "/topicid", "/approve":
