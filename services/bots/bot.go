@@ -190,7 +190,7 @@ func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
 			return
 		}
 		bot.Request(botapi.DeleteMessageConfig{BaseChatMessage: currentMessage})
-		bot.updateReview(&topic, "验证未通过，仍可审批")
+		bot.updateReview(&topic, model.ReviewStatusFailed)
 		bot.sendRetry(currentChat, topic.LanguageCode, true, topic.RiskTerm != "")
 		return
 	}

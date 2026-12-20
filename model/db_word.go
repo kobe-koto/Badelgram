@@ -8,3 +8,10 @@ type Word struct {
 
 type RiskWord Word
 type BanWord Word
+
+type WordList uint8
+
+const (
+	WordListRisk WordList = iota
+	WordListBan
+)

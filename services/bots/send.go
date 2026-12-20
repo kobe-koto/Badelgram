@@ -4,7 +4,6 @@ import (
 	"Badelgram/i18n"
 	"Badelgram/model"
 	"slices"
-	"strings"
 
 	botapi "github.com/OvyFlash/telegram-bot-api"
 )
@@ -42,31 +41,17 @@ func (bot *BotAPI) sendCaptchaCompleted(baseChat botapi.BaseChat, translator i18
 }
 
 func (bot *BotAPI) sendBanned(baseChat botapi.BaseChat, language string, contentRisk bool) error {
-	text := "You have been banned because your chat content or account characteristics triggered risk control rules."
-	if contentRisk {
-		text = "You have been banned because your chat content triggered risk control rules."
-	}
-	if strings.HasPrefix(language, "zh") {
-		text = "由于聊天内容或账号特征触发风控规则，你已被封禁。"
-		if contentRisk {
-			text = "由于聊天内容触发风控规则，你已被封禁。"
-		}
-	}
 	_, err := bot.Send(botapi.MessageConfig{
 		BaseChat: baseChat,
-		Text:     text,
+		Text:     i18n.GetOrDefault(language).RiskBanned(contentRisk),
 	})
 	return err
 }
 
 func (bot *BotAPI) sendUnbanned(baseChat botapi.BaseChat, language string) error {
-	text := "The administrator has unbanned you. You can send messages again."
-	if strings.HasPrefix(language, "zh") {
-		text = "管理员已解除你的封禁，你可以重新发送消息了。"
-	}
 	_, err := bot.Send(botapi.MessageConfig{
 		BaseChat: baseChat,
-		Text:     text,
+		Text:     i18n.GetOrDefault(language).Unbanned(),
 	})
 	return err
 }

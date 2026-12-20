@@ -151,7 +151,7 @@ location = /telegram {
 | --- | --- | --- |
 | `Bot.Token` | 必填 | BotFather 给的完整 Token |
 | `Bot.GroupId` | 必填 | 管理群 ID，整数 |
-| `Bot.LanguageCode` | 英文 | `zh-hans` 使用简体中文（影响管理群通知；私聊提示跟随用户语言） |
+| `Bot.LanguageCode` | 英文 | `zh-hans` 使用简体中文（影响管理群通知、审核卡片、管理命令回复与命令菜单；私聊提示跟随用户语言） |
 | `Bot.Webhook.Endpoint` | — | 填写即启用 Webhook，见上文 |
 | `Bot.Webhook.Listen` | `127.0.0.1:8080` | Webhook 本机监听地址 |
 | `Bot.DeleteWebhookOnConflict` | `false` | 轮询被残留 Webhook 拒绝时自动删除它 |

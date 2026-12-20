@@ -68,7 +68,7 @@ func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 		}
 		bot.Send(botapi.MessageConfig{
 			BaseChat: botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: msg.MessageThreadID},
-			Text:     "仅群主或管理员可用，请使用个人身份操作。",
+			Text:     i18n.GetOrDefault(bot.LanguageCode).Management_AdminOnly(),
 		})
 		return true
 	case "/topicid", "/approve":
@@ -77,19 +77,20 @@ func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 			return review
 		}
 	}
+	translator := i18n.GetOrDefault(bot.LanguageCode)
 	chat := botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: msg.MessageThreadID}
 	if msg.From == nil || !bot.isAdmin(msg.From.ID) {
-		bot.Send(botapi.MessageConfig{BaseChat: chat, Text: "仅群主或管理员可用，请使用个人身份操作。"})
+		bot.Send(botapi.MessageConfig{BaseChat: chat, Text: translator.Management_AdminOnly()})
 		return true
 	}
 	builder := formatter.NewBuilder()
 	switch command {
 	case "/topicid":
-		builder.Textf("当前话题 ID 为 %d。请使用独立话题作为审核区。", msg.MessageThreadID)
+		builder.AppendFrom(translator.Management_TopicId(msg.MessageThreadID))
 	case "/approve":
 		userID, err := strconv.ParseInt(argument, 10, 64)
 		if !review || err != nil || userID <= 0 {
-			builder.Text("请在审核话题使用 ").Code("/approve 用户ID").Text("，或直接点击审核卡片。")
+			builder.AppendFrom(translator.Management_ApproveUsage())
 		} else {
 			builder.Text(bot.approve(userID, 0, 0, model.VerificationMethodReviewCommand))
 		}
@@ -124,11 +125,7 @@ func (bot *Bot) checkBan(msg *botapi.Message, text string, chat botapi.BaseChat,
 			ChatConfig: botapi.ChatConfig{ChatID: bot.GroupId}, MessageThreadID: topic.TopicId,
 		}})
 	}
-	builder := formatter.NewBuilder()
-	builder.Textfln("已自动封禁 · 命中封禁词「%s」%s", word.Term, wordReason(*word))
-	builder.Textfln("用户 ID %d", topic.UserId)
-	builder.Text("如需解封，请在常规话题发送 ").Codef("/unban %d", topic.UserId)
-	text, entities := builder.Build()
+	text, entities := i18n.GetOrDefault(bot.LanguageCode).Management_AutoBanned(word.Term, word.Reason, topic.UserId)
 	bot.Send(botapi.MessageConfig{
 		BaseChat:           botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: bot.captcha.ReviewTopicId, ProtectContent: true},
 		Text:               text,
@@ -169,7 +166,7 @@ func (bot *Bot) sendReview(topic *model.Topic) {
 		return
 	}
 	chat := botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: bot.captcha.ReviewTopicId, ProtectContent: true}
-	chat.ReplyMarkup = reviewKeyboard(topic)
+	chat.ReplyMarkup = bot.reviewKeyboard(topic)
 	card, photo, err := bot.sendReviewCard(chat, topic)
 	if err != nil {
 		return
@@ -179,12 +176,12 @@ func (bot *Bot) sendReview(topic *model.Topic) {
 	topic.ReviewPhoto = photo
 	if err := saveTopic(topic); err != nil {
 		clog.Errorf("Unable to save review card: %s", err)
-		bot.closeReview(*topic, "保存失败")
+		bot.closeReview(*topic, model.ReviewStatusSaveFailed)
 	}
 }
 
 func (bot *Bot) sendReviewCard(chat botapi.BaseChat, topic *model.Topic) (botapi.Message, bool, error) {
-	text, entities := bot.reviewText(topic, "待审核")
+	text, entities := bot.reviewText(topic, model.ReviewStatusPending, model.VerificationMethodUnknown)
 	photos, err := bot.GetUserProfilePhotos(botapi.UserProfilePhotosConfig{UserID: topic.UserId, Limit: 1})
 	if err == nil && len(photos.Photos) > 0 {
 		var photo botapi.PhotoSize
@@ -204,54 +201,51 @@ func (bot *Bot) sendReviewCard(chat botapi.BaseChat, topic *model.Topic) (botapi
 	return card, false, err
 }
 
-func reviewKeyboard(topic *model.Topic) botapi.InlineKeyboardMarkup {
+func (bot *Bot) reviewKeyboard(topic *model.Topic) botapi.InlineKeyboardMarkup {
+	translator := i18n.GetOrDefault(bot.LanguageCode)
 	data := fmt.Sprintf("approve:%d:%d", topic.UserId, topic.ChallangeId)
 	return botapi.NewInlineKeyboardMarkup(botapi.NewInlineKeyboardRow(
-		botapi.NewInlineKeyboardButtonData("✓ 通过 · Approve", data),
-		botapi.NewInlineKeyboardButtonURL("查看用户 · Profile", fmt.Sprintf("tg://user?id=%d", topic.UserId)),
+		botapi.NewInlineKeyboardButtonData(translator.ReviewApproveButton(), data),
+		botapi.NewInlineKeyboardButtonURL(translator.ReviewProfileButton(), fmt.Sprintf("tg://user?id=%d", topic.UserId)),
 	))
 }
 
-func (bot *Bot) reviewText(topic *model.Topic, status string) (string, []botapi.MessageEntity) {
-	reason := "首次验证"
+func (bot *Bot) reviewText(topic *model.Topic, status model.ReviewStatus, method model.VerificationMethod) (string, []botapi.MessageEntity) {
+	card := model.ReviewCard{
+		Status:   status,
+		Method:   method,
+		UserId:   topic.UserId,
+		Name:     topic.ReviewName,
+		Username: topic.ReviewUsername,
+		RiskTerm: topic.RiskTerm,
+	}
 	if topic.RiskTerm != "" {
-		reason = "命中高风险词「" + topic.RiskTerm + "」"
 		if index := bot.riskWords.index(topic.RiskTerm); index >= 0 {
-			reason += wordReason(bot.riskWords.entries[index])
+			card.RiskReason = bot.riskWords.entries[index].Reason
 		}
 	}
-	name := topic.ReviewName
-	if name == "" {
-		name = "未知"
-	}
-	username := "未设置或不可用"
-	if topic.ReviewUsername != "" {
-		username = "@" + topic.ReviewUsername
-	}
-	builder := formatter.NewBuilder()
-	builder.Text(status)
-	if status == "保存失败" {
-		builder.Text("，请用 ").Codef("/approve %d", topic.UserId)
-	}
-	builder.Textf(" · %s\n昵称：%s\n用户名：%s\n用户 ID %d", reason, name, username, topic.UserId)
-	return builder.Build()
+	return i18n.GetOrDefault(bot.LanguageCode).ReviewCard(card)
 }
 
-func (bot *Bot) updateReview(topic *model.Topic, status string) {
-	keyboard := reviewKeyboard(topic)
-	bot.editReview(topic, status, keyboard)
+func (bot *Bot) updateReview(topic *model.Topic, status model.ReviewStatus) {
+	keyboard := bot.reviewKeyboard(topic)
+	bot.editReview(topic, status, model.VerificationMethodUnknown, keyboard)
 }
 
-func (bot *Bot) closeReview(topic model.Topic, status string) {
-	bot.editReview(&topic, status, botapi.InlineKeyboardMarkup{InlineKeyboard: [][]botapi.InlineKeyboardButton{}})
+func (bot *Bot) closeReview(topic model.Topic, status model.ReviewStatus) {
+	bot.closeReviewWith(topic, status, model.VerificationMethodUnknown)
 }
 
-func (bot *Bot) editReview(topic *model.Topic, status string, keyboard botapi.InlineKeyboardMarkup) {
+func (bot *Bot) closeReviewWith(topic model.Topic, status model.ReviewStatus, method model.VerificationMethod) {
+	bot.editReview(&topic, status, method, botapi.InlineKeyboardMarkup{InlineKeyboard: [][]botapi.InlineKeyboardButton{}})
+}
+
+func (bot *Bot) editReview(topic *model.Topic, status model.ReviewStatus, method model.VerificationMethod, keyboard botapi.InlineKeyboardMarkup) {
 	if topic.ReviewId == 0 {
 		return
 	}
 	edit := botapi.BaseEdit{ChatID: bot.GroupId, MessageID: topic.ReviewId, ReplyMarkup: &keyboard}
-	text, entities := bot.reviewText(topic, status)
+	text, entities := bot.reviewText(topic, status, method)
 	if topic.ReviewPhoto {
 		bot.Request(botapi.EditMessageCaptionConfig{BaseEdit: edit, Caption: text, CaptionEntities: entities})
 		return
@@ -269,12 +263,13 @@ func (bot *Bot) handleReviewButton(callback *botapi.CallbackQuery) {
 	if msg == nil || msg.Chat.ID != bot.GroupId || bot.captcha.ReviewTopicId == 0 || !strings.HasPrefix(callback.Data, "approve:") {
 		return
 	}
-	result := "仅管理员可审核。"
+	translator := i18n.GetOrDefault(bot.LanguageCode)
+	result := translator.Review_AdminOnly()
 	if bot.isAdmin(callback.From.ID) {
 		var userID int64
 		var challenge uint64
 		if _, err := fmt.Sscanf(callback.Data, "approve:%d:%d", &userID, &challenge); err != nil || challenge == 0 || msg.MessageID == 0 {
-			result = "无效的审核卡片。"
+			result = translator.Review_InvalidCard()
 		} else {
 			result = bot.approve(userID, challenge, msg.MessageID, model.VerificationMethodReviewButton)
 		}
@@ -288,16 +283,17 @@ func (bot *Bot) approve(userID int64, challenge uint64, cardID int, method model
 	bot.topic.Lock()
 	defer bot.topic.Unlock()
 
+	translator := i18n.GetOrDefault(bot.LanguageCode)
 	var topic model.Topic
 	if err := DB().Where("user_id", userID).Find(&topic).Error; err != nil {
-		return "无法读取验证，请稍后重试。"
+		return translator.Review_LoadFailed()
 	}
 	if topic.Id == 0 || topic.Verification != model.VerificationNotCompleted || topic.IsBan ||
 		(cardID != 0 && (topic.ReviewId != cardID || !bot.isReviewTopic(topic.ReviewThread) || topic.ChallangeId != challenge)) {
-		return "没有对应的待审核验证。"
+		return translator.Review_NotPending()
 	}
 	if err := bot.completeVerification(&topic, method); err != nil {
-		return "保存失败，请稍后重试。"
+		return translator.Review_SaveFailed()
 	}
-	return fmt.Sprintf("已通过用户 %d 的验证。", userID)
+	return translator.Review_Approved(userID)
 }

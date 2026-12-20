@@ -87,14 +87,14 @@ func Load(botConfig *model.BotConfig, captcha verification.Config) error {
 				{Command: "ban", Description: translator.CommandDescription_Ban()},
 				{Command: "unban", Description: translator.CommandDescription_Unban()},
 				{Command: "terminate", Description: translator.CommandDescription_Terminate()},
-				{Command: "risklist", Description: "高风险词列表 · Risk words"},
-				{Command: "riskadd", Description: "添加高风险词或更新原因 · 词组 | 原因"},
-				{Command: "riskdel", Description: "删除高风险词 · Remove risk word"},
-				{Command: "banlist", Description: "封禁词列表 · Ban words"},
-				{Command: "banadd", Description: "添加封禁词或更新原因 · 词组 | 原因"},
-				{Command: "bandel", Description: "删除封禁词 · Remove ban word"},
-				{Command: "topicid", Description: "查看当前话题 ID · Topic ID"},
-				{Command: "approve", Description: "通过待审核验证 · Approve"},
+				{Command: "risklist", Description: translator.CommandDescription_WordList(model.WordListRisk)},
+				{Command: "riskadd", Description: translator.CommandDescription_WordAdd(model.WordListRisk)},
+				{Command: "riskdel", Description: translator.CommandDescription_WordDel(model.WordListRisk)},
+				{Command: "banlist", Description: translator.CommandDescription_WordList(model.WordListBan)},
+				{Command: "banadd", Description: translator.CommandDescription_WordAdd(model.WordListBan)},
+				{Command: "bandel", Description: translator.CommandDescription_WordDel(model.WordListBan)},
+				{Command: "topicid", Description: translator.CommandDescription_TopicId()},
+				{Command: "approve", Description: translator.CommandDescription_Approve()},
 			},
 			Scope: &botapi.BotCommandScope{
 				Type:   "chat",
@@ -108,8 +108,8 @@ func Load(botConfig *model.BotConfig, captcha verification.Config) error {
 		BotConfig: botConfig,
 		BotAPI:    NewBotAPI(b),
 		captcha:   captcha,
-		riskWords: wordList{prefix: "risk", label: "高风险词", model: &model.RiskWord{}},
-		banWords:  wordList{prefix: "ban", label: "封禁词", model: &model.BanWord{}},
+		riskWords: wordList{prefix: "risk", kind: model.WordListRisk, model: &model.RiskWord{}},
+		banWords:  wordList{prefix: "ban", kind: model.WordListBan, model: &model.BanWord{}},
 	}
 
 	if err := bot.riskWords.load(); err != nil {

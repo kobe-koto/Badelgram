@@ -2,6 +2,7 @@ package bots
 
 import (
 	. "Badelgram/database"
+	"Badelgram/i18n"
 	"Badelgram/model"
 	"slices"
 	"strconv"
@@ -14,7 +15,7 @@ import (
 
 type wordList struct {
 	prefix  string
-	label   string
+	kind    model.WordList
 	model   any
 	entries []model.Word
 }
@@ -53,39 +54,25 @@ func (list *wordList) match(text string) *model.Word {
 	return nil
 }
 
-func wordReason(word model.Word) string {
-	if word.Reason == "" {
-		return ""
-	}
-	return " · 原因「" + word.Reason + "」"
-}
-
-func (list *wordList) page(argument string) *formatter.Builder {
+func (list *wordList) page(translator i18n.Translator, argument string) *formatter.Builder {
 	const size = 6
 	pages := max(1, (len(list.entries)+size-1)/size)
 	page, _ := strconv.Atoi(argument)
 	page = min(pages, max(1, page))
 	start := (page - 1) * size
-	builder := formatter.NewBuilder()
-	builder.Textfln("%s · 共 %d 个 · 第 %d/%d 页", list.label, len(list.entries), page, pages)
-	for _, word := range list.entries[start:min(start+size, len(list.entries))] {
-		builder.Textf("\n• %s%s", word.Term, wordReason(word))
-	}
-	builder.EOL().EOL()
-	builder.Codef("/%sadd 词组 | 原因", list.prefix).Textln("（选填）")
-	builder.Codefln("/%sdel 词组", list.prefix)
-	builder.Codef("/%slist 页码", list.prefix)
-	return builder
+	text, entities := translator.WordList_Page(list.kind, list.prefix, list.entries[start:min(start+size, len(list.entries))], page, pages, len(list.entries))
+	return formatter.NewBuilder().AppendFrom(text, entities)
 }
 
 func (bot *Bot) manageWords(list *wordList, command, argument string) *formatter.Builder {
 	bot.topic.Lock()
 	defer bot.topic.Unlock()
 
+	translator := i18n.GetOrDefault(bot.LanguageCode)
 	builder := formatter.NewBuilder()
 	action := strings.TrimPrefix(command, "/"+list.prefix)
 	if action == "list" {
-		return list.page(argument)
+		return list.page(translator, argument)
 	}
 	term := argument
 	var reason string
@@ -96,37 +83,37 @@ func (bot *Bot) manageWords(list *wordList, command, argument string) *formatter
 	}
 	term = strings.ToLower(strings.TrimSpace(term))
 	if term == "" || utf8.RuneCountInString(term) > 100 || strings.ContainsAny(argument, "\r\n\x00") {
-		return builder.Text("请提供单行词组，最多 100 个字符。")
+		return builder.Text(translator.WordList_InvalidTerm())
 	}
 	if utf8.RuneCountInString(reason) > 200 {
-		return builder.Text("原因最多 200 个字符。")
+		return builder.Text(translator.WordList_ReasonTooLong())
 	}
 	index := list.index(term)
 	if action == "del" {
 		if index < 0 {
-			return builder.Text("未找到该词。")
+			return builder.Text(translator.WordList_NotFound())
 		}
 		if err := DB().Delete(list.model, list.entries[index].Id).Error; err != nil {
-			return builder.Text("删除失败，请检查数据库。")
+			return builder.Text(translator.WordList_DeleteFailed())
 		}
 		list.entries = slices.Delete(list.entries, index, index+1)
-		return builder.Text("已删除", list.label, "。")
+		return builder.Text(translator.WordList_Deleted(list.kind))
 	}
 	if index >= 0 {
 		word := &list.entries[index]
 		if !setReason || word.Reason == reason {
-			return builder.Text("该词已在列表中。")
+			return builder.Text(translator.WordList_Exists())
 		}
 		if err := DB().Model(list.model).Where("id = ?", word.Id).Update("reason", reason).Error; err != nil {
-			return builder.Text("更新失败，请检查数据库。")
+			return builder.Text(translator.WordList_UpdateFailed())
 		}
 		word.Reason = reason
-		return builder.Text("已更新", list.label, "的原因。")
+		return builder.Text(translator.WordList_ReasonUpdated(list.kind))
 	}
 	word := model.Word{Term: term, Reason: reason}
 	if err := DB().Model(list.model).Create(&word).Error; err != nil {
-		return builder.Text("添加失败，请检查数据库。")
+		return builder.Text(translator.WordList_AddFailed())
 	}
 	list.entries = append(list.entries, word)
-	return builder.Text("已添加", list.label, "。")
+	return builder.Text(translator.WordList_Added(list.kind))
 }

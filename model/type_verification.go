@@ -34,3 +34,25 @@ const (
 	VerificationMethodReviewCommand
 	VerificationMethodAdminReply
 )
+
+type ReviewStatus uint8
+
+const (
+	ReviewStatusPending ReviewStatus = iota
+	ReviewStatusSaveFailed
+	ReviewStatusPassed
+	ReviewStatusRechallenged
+	ReviewStatusExpired
+	ReviewStatusFailed
+	ReviewStatusBanned
+)
+
+type ReviewCard struct {
+	Status     ReviewStatus
+	Method     VerificationMethod
+	UserId     int64
+	Name       string
+	Username   string
+	RiskTerm   string
+	RiskReason string
+}

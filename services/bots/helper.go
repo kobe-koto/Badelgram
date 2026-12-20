@@ -94,7 +94,7 @@ func (bot *Bot) banTopic(topic *model.Topic) error {
 		return err
 	}
 	bot.deletePrompt(&previous)
-	bot.closeReview(previous, "已封禁")
+	bot.closeReview(previous, model.ReviewStatusBanned)
 	return nil
 }
 

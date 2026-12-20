@@ -71,49 +71,24 @@ func (bot *Bot) issueChallenge(msg *botapi.Message, chat botapi.BaseChat, topic 
 		return
 	}
 	bot.deletePrompt(&previous)
-	bot.closeReview(previous, "已重新出题")
+	bot.closeReview(previous, model.ReviewStatusRechallenged)
 	bot.sendReview(topic)
 }
 
-func verificationNotice(language string, contentRisk bool) string {
-	if strings.HasPrefix(language, "zh") {
-		if contentRisk {
-			return "由于聊天内容触发风控规则，需要完成验证后才能继续对话。"
-		}
-		return "由于账号特征触发风控规则，需要完成验证后才能继续对话。"
-	}
-	if contentRisk {
-		return "Your chat content triggered risk control rules. Please complete verification to continue the conversation."
-	}
-	return "Your account characteristics triggered risk control rules. Please complete verification to continue the conversation."
-}
-
 func (bot *Bot) sendChallenge(msg *botapi.Message, chat botapi.BaseChat, challenge uint64, contentRisk bool) (botapi.Message, error) {
-	if app := bot.captcha.MiniApp; app != nil {
-		button := "Open verification"
-		builder := formatter.NewBuilder()
-		builder.Textln(verificationNotice(msg.From.LanguageCode, contentRisk)).EOL()
-		if strings.HasPrefix(msg.From.LanguageCode, "zh") {
-			button = "打开验证"
-			builder.Textf("请选择任意可用方式，在 %d 秒内完成验证。超时后发送 ", bot.captcha.Timeout)
-			builder.Code("/retry").Text(" 可重试。")
-		} else {
-			builder.Textf("Verify within %d seconds using any available method. Send ", bot.captcha.Timeout)
-			builder.Code("/retry").Text(" after expiry.")
-		}
-		chat.ReplyMarkup = map[string]any{"inline_keyboard": [][]map[string]any{{{
-			"text": button, "web_app": map[string]string{"url": fmt.Sprintf("%s/verify/?challenge=%d", app.PublicURL, challenge)},
-		}}}}
-		text, entities := builder.Build()
-		return bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, Entities: entities})
-	}
 	translator := i18n.GetOrDefault(msg.From.LanguageCode)
-	problem, keyboard := captcha.NewMath(bot.Token, challenge)
-	chat.ReplyMarkup = keyboard
 	builder := formatter.NewBuilder()
-	builder.Textln(verificationNotice(msg.From.LanguageCode, contentRisk))
-	builder.EOL()
-	builder.AppendBuilder(translator.CaptchaMath(bot.captcha.Duration(), problem))
+	builder.Textln(translator.CaptchaRiskNotice(contentRisk)).EOL()
+	if app := bot.captcha.MiniApp; app != nil {
+		builder.AppendBuilder(translator.CaptchaMiniApp(int(bot.captcha.Timeout)))
+		chat.ReplyMarkup = map[string]any{"inline_keyboard": [][]map[string]any{{{
+			"text": translator.CaptchaMiniAppButton(), "web_app": map[string]string{"url": fmt.Sprintf("%s/verify/?challenge=%d", app.PublicURL, challenge)},
+		}}}}
+	} else {
+		problem, keyboard := captcha.NewMath(bot.Token, challenge)
+		chat.ReplyMarkup = keyboard
+		builder.AppendBuilder(translator.CaptchaMath(bot.captcha.Duration(), problem))
+	}
 	text, entities := builder.Build()
 	return bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, Entities: entities})
 }
@@ -136,7 +111,7 @@ func (bot *Bot) completeVerification(topic *model.Topic, method model.Verificati
 		return err
 	}
 	bot.deletePrompt(&pending)
-	bot.closeReview(pending, "已通过（"+i18n.GetOrDefault("zh-hans").VerificationMethod(method)+"）")
+	bot.closeReviewWith(pending, model.ReviewStatusPassed, method)
 	bot.sendCaptchaCompleted(botapi.BaseChat{ChatID: topic.UserId}, i18n.GetOrDefault(topic.LanguageCode))
 	if topic.TopicId != 0 {
 		bot.sendCaptchaCompletedNotify(botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: topic.TopicId}, i18n.GetOrDefault(bot.LanguageCode), method)
@@ -145,19 +120,10 @@ func (bot *Bot) completeVerification(topic *model.Topic, method model.Verificati
 }
 
 func (bot *Bot) sendRetry(chat botapi.BaseChat, language string, failed bool, contentRisk bool) {
-	prefix, suffix := "Please finish verification first. Send ", " once the challenge expires."
-	if failed {
-		prefix, suffix = "Verification failed or expired. Send ", " or resend your message to try again."
-	}
-	if strings.HasPrefix(language, "zh") {
-		prefix, suffix = "请先完成验证。超时后可发送 ", " 重新验证。"
-		if failed {
-			prefix, suffix = "验证失败或已超时，发送 ", " 或重发消息即可重新验证。"
-		}
-	}
+	translator := i18n.GetOrDefault(language)
 	builder := formatter.NewBuilder()
-	builder.Textln(verificationNotice(language, contentRisk)).EOL()
-	builder.Text(prefix).Code("/retry").Text(suffix)
+	builder.Textln(translator.CaptchaRiskNotice(contentRisk)).EOL()
+	builder.AppendBuilder(translator.CaptchaRetry(failed))
 	text, entities := builder.Build()
 	bot.Send(botapi.MessageConfig{BaseChat: chat, Text: text, Entities: entities})
 }
@@ -192,6 +158,6 @@ func (bot *Bot) expireChallenge(topic model.Topic) {
 		return
 	}
 	bot.deletePrompt(&topic)
-	bot.updateReview(&topic, "已超时，仍可审批")
+	bot.updateReview(&topic, model.ReviewStatusExpired)
 	bot.sendRetry(botapi.BaseChat{ChatID: topic.UserId}, topic.LanguageCode, true, topic.RiskTerm != "")
 }
