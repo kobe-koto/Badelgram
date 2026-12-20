@@ -15,7 +15,19 @@ func (bot *Bot) Pending(userID int64, challenge uint64) (verification.PendingCha
 	return verification.PendingChallenge{Sent: topic.ChallangeSent, ContentRisk: topic.RiskTerm != ""}, nil
 }
 
-func (bot *Bot) Complete(userID int64, challenge uint64) (bool, error) {
+func webVerificationMethod(method string) model.VerificationMethod {
+	switch method {
+	case "sudoku":
+		return model.VerificationMethodSudoku
+	case "turnstile":
+		return model.VerificationMethodTurnstile
+	case "biometrics":
+		return model.VerificationMethodBiometrics
+	}
+	return model.VerificationMethodUnknown
+}
+
+func (bot *Bot) Complete(userID int64, challenge uint64, method string) (bool, error) {
 	bot.bot.RLock()
 	defer bot.bot.RUnlock()
 	bot.topic.Lock()
@@ -26,7 +38,7 @@ func (bot *Bot) Complete(userID int64, challenge uint64) (bool, error) {
 	if err != nil || topic.IsBan || !topic.WebPrompt || !bot.captcha.Active(topic.ChallangeSent) {
 		return false, err
 	}
-	if err := bot.completeVerification(&topic); err != nil {
+	if err := bot.completeVerification(&topic, webVerificationMethod(method)); err != nil {
 		return false, err
 	}
 	return true, nil

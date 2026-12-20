@@ -126,7 +126,7 @@ func (bot *Bot) deletePrompt(topic *model.Topic) {
 	}
 }
 
-func (bot *Bot) completeVerification(topic *model.Topic) error {
+func (bot *Bot) completeVerification(topic *model.Topic, method model.VerificationMethod) error {
 	pending := *topic
 	topic.MarkVerified()
 	if topic.RiskDigest != "" {
@@ -136,10 +136,10 @@ func (bot *Bot) completeVerification(topic *model.Topic) error {
 		return err
 	}
 	bot.deletePrompt(&pending)
-	bot.closeReview(pending, "已通过")
+	bot.closeReview(pending, "已通过（"+i18n.GetOrDefault("zh-hans").VerificationMethod(method)+"）")
 	bot.sendCaptchaCompleted(botapi.BaseChat{ChatID: topic.UserId}, i18n.GetOrDefault(topic.LanguageCode))
 	if topic.TopicId != 0 {
-		bot.sendCaptchaCompletedNotify(botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: topic.TopicId}, i18n.GetOrDefault(bot.LanguageCode))
+		bot.sendCaptchaCompletedNotify(botapi.BaseChat{ChatID: bot.GroupId, MessageThreadID: topic.TopicId}, i18n.GetOrDefault(bot.LanguageCode), method)
 	}
 	return nil
 }

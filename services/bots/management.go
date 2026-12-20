@@ -91,7 +91,7 @@ func (bot *Bot) handleManagement(msg *botapi.Message) bool {
 		if !review || err != nil || userID <= 0 {
 			builder.Text("请在审核话题使用 ").Code("/approve 用户ID").Text("，或直接点击审核卡片。")
 		} else {
-			builder.Text(bot.approve(userID, 0, 0))
+			builder.Text(bot.approve(userID, 0, 0, model.VerificationMethodReviewCommand))
 		}
 	default:
 		builder = bot.manageWords(list, command, argument)
@@ -276,13 +276,13 @@ func (bot *Bot) handleReviewButton(callback *botapi.CallbackQuery) {
 		if _, err := fmt.Sscanf(callback.Data, "approve:%d:%d", &userID, &challenge); err != nil || challenge == 0 || msg.MessageID == 0 {
 			result = "无效的审核卡片。"
 		} else {
-			result = bot.approve(userID, challenge, msg.MessageID)
+			result = bot.approve(userID, challenge, msg.MessageID, model.VerificationMethodReviewButton)
 		}
 	}
 	bot.Request(botapi.NewCallback(callback.ID, result))
 }
 
-func (bot *Bot) approve(userID int64, challenge uint64, cardID int) string {
+func (bot *Bot) approve(userID int64, challenge uint64, cardID int, method model.VerificationMethod) string {
 	bot.bot.RLock()
 	defer bot.bot.RUnlock()
 	bot.topic.Lock()
@@ -296,7 +296,7 @@ func (bot *Bot) approve(userID int64, challenge uint64, cardID int) string {
 		(cardID != 0 && (topic.ReviewId != cardID || !bot.isReviewTopic(topic.ReviewThread) || topic.ChallangeId != challenge)) {
 		return "没有对应的待审核验证。"
 	}
-	if err := bot.completeVerification(&topic); err != nil {
+	if err := bot.completeVerification(&topic, method); err != nil {
 		return "保存失败，请稍后重试。"
 	}
 	return fmt.Sprintf("已通过用户 %d 的验证。", userID)

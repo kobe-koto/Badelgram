@@ -194,7 +194,7 @@ func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
 		bot.sendRetry(currentChat, topic.LanguageCode, true, topic.RiskTerm != "")
 		return
 	}
-	if err := bot.completeVerification(&topic); err != nil {
+	if err := bot.completeVerification(&topic, model.VerificationMethodMath); err != nil {
 		bot.sendDatabaseError(currentChat, translator, err)
 	}
 }
@@ -1021,7 +1021,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 		if !bot.isAdmin(msg.From.ID) {
 			return
 		}
-		if err := bot.completeVerification(&topic); err != nil {
+		if err := bot.completeVerification(&topic, model.VerificationMethodAdminReply); err != nil {
 			bot.sendDatabaseError(currentChat, translator, err)
 			return
 		}

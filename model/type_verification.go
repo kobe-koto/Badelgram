@@ -21,3 +21,16 @@ func (Verification) GormDataType() string {
 func (p Verification) Value() (driver.Value, error) {
 	return int64(p), nil
 }
+
+type VerificationMethod uint8
+
+const (
+	VerificationMethodUnknown VerificationMethod = iota
+	VerificationMethodMath
+	VerificationMethodSudoku
+	VerificationMethodTurnstile
+	VerificationMethodBiometrics
+	VerificationMethodReviewButton
+	VerificationMethodReviewCommand
+	VerificationMethodAdminReply
+)

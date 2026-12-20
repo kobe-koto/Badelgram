@@ -2,6 +2,7 @@ package bots
 
 import (
 	"Badelgram/i18n"
+	"Badelgram/model"
 	"slices"
 	"strings"
 
@@ -132,8 +133,8 @@ textOnly:
 	})
 }
 
-func (bot *BotAPI) sendCaptchaCompletedNotify(baseChat botapi.BaseChat, translator i18n.Translator) error {
-	text, entities := translator.CaptchaCompletedNotify()
+func (bot *BotAPI) sendCaptchaCompletedNotify(baseChat botapi.BaseChat, translator i18n.Translator, method model.VerificationMethod) error {
+	text, entities := translator.CaptchaCompletedNotify(method)
 	messageConfig := botapi.MessageConfig{
 		BaseChat: baseChat,
 		Text:     text,

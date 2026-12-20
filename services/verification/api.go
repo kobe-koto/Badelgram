@@ -17,7 +17,7 @@ import (
 
 type Store interface {
 	Pending(userID int64, challenge uint64) (PendingChallenge, error)
-	Complete(userID int64, challenge uint64) (bool, error)
+	Complete(userID int64, challenge uint64, method string) (bool, error)
 }
 
 type PendingChallenge struct {
@@ -144,7 +144,7 @@ func (api *API) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 		writer.WriteHeader(http.StatusUnprocessableEntity)
 		return
 	}
-	completed, err := api.Store.Complete(userID, challenge)
+	completed, err := api.Store.Complete(userID, challenge, input.Method)
 	if err != nil {
 		writer.WriteHeader(http.StatusServiceUnavailable)
 		return
