@@ -20,9 +20,9 @@ type Topic struct {
 	RiskTerm       string       `gorm:"column:risk_term;size:100"`
 	RiskUntil      int64        `gorm:"column:risk_until;not null;default:0"`
 
-	IsBan        bool   `gorm:"column:is_ban; not null"`
-	BanContent   bool   `gorm:"column:ban_content;not null;default:false"`
-	LanguageCode string `gorm:"column:language_code; not null"`
+	IsBan        bool      `gorm:"column:is_ban; not null"`
+	BanReason    BanReason `gorm:"column:ban_reason;not null;default:0"`
+	LanguageCode string    `gorm:"column:language_code; not null"`
 }
 
 func (*Topic) TableName() string {

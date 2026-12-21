@@ -77,10 +77,10 @@ func saveTopic(topic *model.Topic) error {
 	return DB().Save(topic).Error
 }
 
-func (bot *Bot) banTopic(topic *model.Topic, contentRisk bool) error {
+func (bot *Bot) banTopic(topic *model.Topic, reason model.BanReason) error {
 	previous := *topic
 	topic.IsBan = true
-	topic.BanContent = contentRisk
+	topic.BanReason = reason
 	topic.Verification = model.VerificationNotSent
 	topic.ChallangeId = 0
 	topic.ChallangeSent = 0
@@ -101,7 +101,7 @@ func (bot *Bot) banTopic(topic *model.Topic, contentRisk bool) error {
 
 func unbanTopic(topic *model.Topic) error {
 	topic.IsBan = false
-	topic.BanContent = false
+	topic.BanReason = model.BanReasonUnknown
 
 	if topic.TopicId == 0 {
 		return DB().Delete(topic).Error

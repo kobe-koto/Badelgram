@@ -40,10 +40,10 @@ func (bot *BotAPI) sendCaptchaCompleted(baseChat botapi.BaseChat, translator i18
 	return err
 }
 
-func (bot *BotAPI) sendBanned(baseChat botapi.BaseChat, language string, contentRisk bool) error {
+func (bot *BotAPI) sendBanned(baseChat botapi.BaseChat, language string, reason model.BanReason) error {
 	_, err := bot.Send(botapi.MessageConfig{
 		BaseChat: baseChat,
-		Text:     i18n.GetOrDefault(language).RiskBanned(contentRisk),
+		Text:     i18n.GetOrDefault(language).BanNotice(reason),
 	})
 	return err
 }

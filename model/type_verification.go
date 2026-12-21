@@ -35,6 +35,24 @@ const (
 	VerificationMethodAdminReply
 )
 
+// BanReason records why a topic was banned. BanReasonUnknown covers
+// bans stored before the reason was tracked.
+type BanReason uint8
+
+const (
+	BanReasonUnknown BanReason = iota
+	BanReasonContent
+	BanReasonAdmin
+)
+
+func (BanReason) GormDataType() string {
+	return string(schema.Uint)
+}
+
+func (p BanReason) Value() (driver.Value, error) {
+	return int64(p), nil
+}
+
 type ReviewStatus uint8
 
 const (

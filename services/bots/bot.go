@@ -178,7 +178,7 @@ func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
 		bot.Request(botapi.DeleteMessageConfig{
 			BaseChatMessage: currentMessage,
 		})
-		bot.sendBanned(currentChat, callback.From.LanguageCode, topic.BanContent)
+		bot.sendBanned(currentChat, callback.From.LanguageCode, topic.BanReason)
 		return
 	}
 
@@ -663,7 +663,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 			return
 		}
 
-		err = bot.banTopic(&topic, false)
+		err = bot.banTopic(&topic, model.BanReasonAdmin)
 		if err != nil {
 			bot.sendDatabaseError(currentTopic, translator, err)
 			return
@@ -673,7 +673,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 			ChatID: topic.UserId,
 		}
 
-		bot.sendBanned(userChat, topic.LanguageCode, false)
+		bot.sendBanned(userChat, topic.LanguageCode, model.BanReasonAdmin)
 		bot.sendBanUser(currentTopic, translator, topic.UserId)
 		return
 
@@ -714,7 +714,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 		}
 
 		topic.IsBan = false
-		topic.BanContent = false
+		topic.BanReason = model.BanReasonUnknown
 
 		err = DB().Save(&topic).Error
 		if err != nil {
@@ -783,7 +783,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 
 			topic.UserId = user_id
 
-			err = bot.banTopic(&topic, false)
+			err = bot.banTopic(&topic, model.BanReasonAdmin)
 			if err != nil {
 				bot.sendDatabaseError(currentChat, translator, err)
 				return
@@ -930,7 +930,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 			})
 			topic.TopicId = 0
 
-			err = bot.banTopic(&topic, false)
+			err = bot.banTopic(&topic, model.BanReasonAdmin)
 			if err != nil {
 				bot.sendDatabaseError(currentChat, translator, err)
 				return
@@ -938,7 +938,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 
 			DB().Model(model.Msg{}).Where("topic_id", topic.Id).Delete(nil)
 
-			bot.sendBanned(userChat, topic.LanguageCode, false)
+			bot.sendBanned(userChat, topic.LanguageCode, model.BanReasonAdmin)
 			bot.sendBanUser(currentChat, translator, topic.UserId)
 			return
 
