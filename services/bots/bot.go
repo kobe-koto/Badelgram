@@ -178,7 +178,7 @@ func (bot *Bot) handleUserVerification(callback *botapi.CallbackQuery) {
 		bot.Request(botapi.DeleteMessageConfig{
 			BaseChatMessage: currentMessage,
 		})
-		bot.sendBanned(currentChat, callback.From.LanguageCode, false)
+		bot.sendBanned(currentChat, callback.From.LanguageCode, topic.BanContent)
 		return
 	}
 
@@ -663,7 +663,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 			return
 		}
 
-		err = bot.banTopic(&topic)
+		err = bot.banTopic(&topic, false)
 		if err != nil {
 			bot.sendDatabaseError(currentTopic, translator, err)
 			return
@@ -714,6 +714,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 		}
 
 		topic.IsBan = false
+		topic.BanContent = false
 
 		err = DB().Save(&topic).Error
 		if err != nil {
@@ -782,7 +783,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 
 			topic.UserId = user_id
 
-			err = bot.banTopic(&topic)
+			err = bot.banTopic(&topic, false)
 			if err != nil {
 				bot.sendDatabaseError(currentChat, translator, err)
 				return
@@ -929,7 +930,7 @@ func (bot *Bot) handleTopicNewMessage(msg *botapi.Message) {
 			})
 			topic.TopicId = 0
 
-			err = bot.banTopic(&topic)
+			err = bot.banTopic(&topic, false)
 			if err != nil {
 				bot.sendDatabaseError(currentChat, translator, err)
 				return

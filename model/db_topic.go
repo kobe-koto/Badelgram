@@ -21,6 +21,7 @@ type Topic struct {
 	RiskUntil      int64        `gorm:"column:risk_until;not null;default:0"`
 
 	IsBan        bool   `gorm:"column:is_ban; not null"`
+	BanContent   bool   `gorm:"column:ban_content;not null;default:false"`
 	LanguageCode string `gorm:"column:language_code; not null"`
 }
 
